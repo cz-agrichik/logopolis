@@ -1725,9 +1725,11 @@ def encode_data(data: dict) -> str:
 
 
 def save_book_html(data: dict, path: Path) -> None:
-    """Один самодостаточный HTML: шаблон standalone.html + library/reader.css + reader.js + данные внутри."""
+    """Один самодостаточный HTML: шаблон standalone.html + library/reader.css + тексты читалки (content/ru/library.js)
+    + reader.js + данные внутри."""
     template_path = BASE_DIR / "standalone.html"
     parts = {name: LIB_DIR / name for name in ("reader.css", "reader.js")}
+    parts["texts"] = REPO_DIR / "content" / "ru" / "library.js"
     missing = [str(p) for p in (template_path, *parts.values()) if not p.is_file()]
     if missing:
         raise SystemExit("Для --html нужны файлы: " + ", ".join(missing))
@@ -1735,6 +1737,7 @@ def save_book_html(data: dict, path: Path) -> None:
     page = template_path.read_text(encoding="utf-8")
     css = parts["reader.css"].read_text(encoding="utf-8")
     js = parts["reader.js"].read_text(encoding="utf-8")
+    texts_js = parts["texts"].read_text(encoding="utf-8")
     safe = lambda code: code.replace("</script", "<\\/script").replace("</style", "<\\/style")
     data_js = "window.GREEK_BOOK_DATA = " + encode_data(data).replace("</", "<\\/") + ";"
 
@@ -1748,7 +1751,7 @@ def save_book_html(data: dict, path: Path) -> None:
             raise SystemExit(f"Не нашёл в standalone.html строку для замены: {pattern.pattern}")
         page = pattern.sub(lambda _m, v=value: v, page, count=1)
     # Скрипты — в конец body: inline-скрипты не умеют defer, а читалке нужен готовый DOM.
-    scripts = f"<script>\n{data_js}\n</script>\n<script>\n{safe(js)}\n</script>\n"
+    scripts = f"<script>\n{data_js}\n</script>\n<script>\n{safe(texts_js)}\n</script>\n<script>\n{safe(js)}\n</script>\n"
     page = page.replace("</body>", scripts + "</body>", 1)
     page = re.sub(r"<title>.*?</title>", lambda _m: f"<title>{html_escape(data['title'])}</title>", page, count=1)
     page = page.replace('<html lang="ru">',

@@ -27,10 +27,7 @@
     box.id = "acc-stale";
     box.className = "acc-stale";
     box.innerHTML = `<div class="acc-stale__box" role="alertdialog" aria-labelledby="acc-stale-h">
-      <h2 id="acc-stale-h">🔄 Этот браузер устарел</h2>
-      <p>Под вашим аккаунтом зашли в игру в другом браузере или на другом устройстве — главная версия теперь в аккаунте,
-        а здесь устаревшая. Откройте игру: она загрузит версию из аккаунта, и можно будет продолжить здесь.</p>
-      <a class="acc-stale__btn" href="../index.html">Открыть игру</a></div>`;
+      ${LibText.sync.staleHtml}</div>`;   // тексты — content/ru/library.js
     document.body.appendChild(box);
   }
 })();

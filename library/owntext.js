@@ -105,11 +105,13 @@
     return found;
   }
 
+  // «Свой текст» — из content/ru/library.js (LibText), если он подключён.
+  const untitled = () => (typeof LibText !== "undefined" && LibText.own.untitled) || "";
   /** Название по умолчанию — первая непустая строка (до 60 символов). */
   function titleOf(text) {
     const first = String(text || "").split("\n").map(line => line.trim()).find(Boolean) || "";
     const chars = Array.from(first);
-    return (chars.length > 60 ? `${chars.slice(0, 57).join("")}…` : first) || "Свой текст";
+    return (chars.length > 60 ? `${chars.slice(0, 57).join("")}…` : first) || untitled();
   }
 
   /** Данные для GreekReader.start — тот же формат, что у книги (версия 3), плюс сводка в meta. */
@@ -155,7 +157,7 @@
       version: 3,
       title: title || titleOf(text),
       text,
-      chapters: [{ title: "Свой текст", start: 0, end: chars.length }],
+      chapters: [{ title: untitled(), start: 0, end: chars.length }],
       sentences: spans.map(([a, b]) => [a, b, ""]),
       lemmas,
       words,
@@ -204,10 +206,12 @@
   // localStorage; вошедшие в игре — ещё и в аккаунте (platform/account.js, library/sync.js). storage — объект
   // с getItem/setItem/removeItem (в браузере — localStorage, в тестах — подделка). Запись может бросить
   // исключение (приватный режим, нет места, предел LIMITS — у такой ошибки limit: true) — его ловит страница.
+  // Свои ошибки хранилище бросает с кодом (code: tooLong, tooMany, notBackupJson, notBackup, noGreek) — текст
+  // по коду подставляет страница (LibText.own.errorText).
   const STORE_KEY = "greek-reader:own-texts:v1";
   /** Пределы «Моих текстов»: сколько текстов и сколько знаков в одном (глава книги — 30–60 тысяч). */
   const LIMITS = { texts: 30, chars: 100000 };
-  const limitError = message => Object.assign(new Error(message), { limit: true });
+  const fail = (code, extra) => Object.assign(new Error(code), { code }, extra);
   const tooLong = text => String(text).length > LIMITS.chars;
   const LEGACY_KEY = "greek-reader:own-text";   // прежняя версия: один текст без названия
   const BACKUP_APP = "logos-own-texts";
@@ -237,8 +241,8 @@
       put({ id, title, text, stats }) {
         const db = read();
         const old = id && db.texts[id];
-        if (tooLong(text)) throw limitError(`Текст длиннее 100 000 знаков — разбейте его на части.`);
-        if (!old && Object.keys(db.texts).length >= LIMITS.texts) throw limitError(`Своих текстов — не больше ${LIMITS.texts}: удалите ненужные.`);
+        if (tooLong(text)) throw fail("tooLong", { limit: true, max: LIMITS.chars });
+        if (!old && Object.keys(db.texts).length >= LIMITS.texts) throw fail("tooMany", { limit: true, max: LIMITS.texts });
         const now = new Date().toISOString();
         const item = clean({ id: old ? id : newId(), title: String(title || "").trim() || titleOf(text), text,
           created: old ? old.created : now, updated: now, stats: stats || null });
@@ -275,8 +279,8 @@
         const out = { added: 0, updated: 0, skipped: 0, limited: 0 };
         if (/\.json$/i.test(name)) {
           let parsed;
-          try { parsed = JSON.parse(content); } catch (error) { throw new Error("Это не копия «Моих текстов»: файл не читается как JSON."); }
-          if (!parsed || parsed.app !== BACKUP_APP || !Array.isArray(parsed.texts)) throw new Error("Это не копия «Моих текстов».");
+          try { parsed = JSON.parse(content); } catch (error) { throw fail("notBackupJson"); }
+          if (!parsed || parsed.app !== BACKUP_APP || !Array.isArray(parsed.texts)) throw fail("notBackup");
           const db = read();
           for (const item of parsed.texts) {
             if (!item || !item.id || !hasGreek(item.text)) { out.skipped += 1; continue; }
@@ -289,7 +293,7 @@
           write(db);
           return out;
         }
-        if (!hasGreek(content)) throw new Error(`В файле «${name}» нет греческого текста.`);
+        if (!hasGreek(content)) throw fail("noGreek", { file: String(name) });
         api.put({ title: String(name).replace(/\.[^.]+$/, ""), text: content });
         out.added = 1;
         return out;

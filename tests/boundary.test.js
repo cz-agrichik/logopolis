@@ -20,13 +20,19 @@ for (const f of CORE_FILES) {
   });
 }
 
-// index.html: все скрипты из ASSETS существуют, а каждый .js из слоёв подключён
+// скрипты страниц библиотеки (library/index.html, read.html) из слоёв игры: ../content/…, ../platform/…
+const libraryScripts = () => [...new Set(['index.html', 'read.html'].flatMap(page =>
+  [...fs.readFileSync(path.join(ROOT, 'library', page), 'utf8').matchAll(/<script src="\.\.\/([^"?]+)/g)].map(m => m[1])))];
+
+// index.html: все скрипты из ASSETS существуют, а каждый .js из слоёв подключён (в игре или в библиотеке)
 test('index.html: список скриптов полон, версия — одна', () => {
   const { ASSETS } = require('./load-core');
   for (const f of ASSETS) assert.ok(fs.existsSync(path.join(ROOT, f)), `нет файла ${f}`);
+  const library = libraryScripts();
+  for (const f of library) assert.ok(fs.existsSync(path.join(ROOT, f)), `нет файла ${f} (страницы библиотеки)`);
   const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);
   for (const d of ['core', 'content', 'ui', 'assets', 'platform']) for (const f of walk(d).filter(f => f.endsWith('.js')))
-    assert.ok(ASSETS.includes(f), `${f} не подключён в index.html (ASSETS)`);
+    assert.ok(ASSETS.includes(f) || library.includes(f), `${f} не подключён ни в index.html (ASSETS), ни в библиотеке`);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.equal((html.match(/\?v=\d/g) || []).length, 0, 'номера версий — только в ASSET_V');
   assert.match(html, /var ASSET_V = \d+;/);

@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-//  «Золотой эталон»: детерминированный прогон игры в браузере.
+//  «Золотой эталон»: детерминированный прогон игры (и читалки — tests/golden-library.js) в браузере.
 //  Снимает скриншоты всех экранов, тексты панелей и справки, состояние после
 //  сценария — чтобы после рефакторинга сравнить «до» и «после» побайтно.
 //
@@ -436,6 +436,9 @@ const SOLVE = `((wrongAt) => {
     texts.new_game_tutorial = await page.evaluate(() => JSON.stringify(Game.state.tutorial || null));
     await ctx.close();
   }
+
+  // ---------- 10. Читалка (library/): tests/golden-library.js ----------
+  await require('./golden-library').runLibrary({ browser, newPage, shot, texts, errors, root: path.dirname(INDEX) });
 
   fs.writeFileSync(path.join(OUT, 'texts.json'), JSON.stringify(texts, null, 1));
   fs.writeFileSync(path.join(OUT, 'errors.txt'), errors.join('\n\n'));

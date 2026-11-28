@@ -5,41 +5,17 @@
 (() => {
   "use strict";
 
+  // Тексты читалки — content/ru/library.js (LibText): подключается раньше этого файла.
+  const T = LibText.reader;
   const $ = selector => document.querySelector(selector);
   const book = $("#book");
 
   // ───────────────────── Справочники грамматики ─────────────────────
 
-  const UPOS = {
-    NOUN: "сущ.", PROPN: "имя собств.", VERB: "гл.", AUX: "вспом. гл.", ADJ: "прил.",
-    ADV: "нареч.", PRON: "мест.", DET: "арт.", ADP: "предл.", CCONJ: "союз",
-    SCONJ: "союз", PART: "част.", NUM: "числ.", INTJ: "межд.", X: "",
-  };
-
+  // подписи частей речи и признаков разбора — content/ru/library.js
+  const UPOS = LibText.UPOS;
   // null — признак известен, но в подсказке не нужен.
-  const FEATURES = {
-    Case: { Nom: "им. падеж", Gen: "род. падеж", Acc: "вин. падеж", Dat: "дат. падеж", Voc: "зват. падеж" },
-    Gender: { Masc: "муж. род", Fem: "жен. род", Neut: "ср. род" },
-    Number: { Sing: "ед. число", Plur: "мн. число", Dual: "двойств. число" },
-    Person: { 1: "1-е лицо", 2: "2-е лицо", 3: "3-е лицо" },
-    Tense: { Pres: "наст. время", Past: "прош. время", Fut: "буд. время" },
-    Aspect: { Imp: "несоверш. вид", Perf: "соверш. вид" },
-    Mood: { Ind: "изъявит.", Imp: "повелит.", Sub: "сослагат." },
-    Voice: { Act: "действ. залог", Pass: "страд. залог" },
-    VerbForm: { Fin: null, Inf: "инфинитив", Part: "причастие", Conv: "деепричастие", Ger: "герундий" },
-    Degree: { Pos: null, Cmp: "сравнит. степень", Sup: "превосх. степень" },
-    Definite: { Def: "определённый", Ind: "неопределённый" },
-    PronType: {
-      Art: "артикль", Prs: "личное", Dem: "указательное", Rel: "относительное", Int: "вопросительное",
-      Ind: "неопределённое", Tot: "обобщающее", Neg: "отрицательное", Emp: "усилительное",
-    },
-    Poss: { Yes: "притяжательное" },
-    Reflex: { Yes: "возвратное" },
-    NumType: { Card: "количественное", Ord: "порядковое", Mult: "кратное" },
-    Polarity: { Neg: "отрицание" },
-    Foreign: { Yes: "иностранное слово" },
-    Abbr: { Yes: "сокращение" },
-  };
+  const FEATURES = LibText.FEATURES;
 
   function parseFeats(rawFeats) {
     const labels = [];
@@ -110,7 +86,7 @@
   }
   const gameStatus = head => game.words.get(gameWordKey(head)) || "";
   const bestStatus = (...list) => list.reduce((a, b) => (GAME_RANK[b] || 0) > (GAME_RANK[a] || 0) ? b : a, "");
-  const GAME_STATUS = { learned: "✓ выучено в игре", learning: "учится в игре", new: "есть в колодах игры" };
+  const GAME_STATUS = T.game;
   function myLevel() {
     let own = "";
     try { own = localStorage.getItem(LEVEL_KEY) || ""; } catch (error) { own = ""; }
@@ -128,16 +104,8 @@
   // а не формы. Личная — по разбору (VerbForm=Fin) или по грамматике формы («3 л. ед. ч.», «повелит.»): разборщик
   // нередко принимает сослагательное после να за инфинитив. Инфинитив — «купить», «не знать», «быть в состоянии»,
   // но не «терпеть не может» и не «у нас есть» (как ru_infinitive() в bookconverter.py).
-  const RU_INF = /(ть|ться|ти|тись|чь|чься)$/;
-  const RU_FIN = /(ет|ёт|ит|ют|ят|ут|ат|ем|ём|им|ешь|ёшь|ишь|ете|ёте|ите|ал|ял|ел|ил|ыл|ла|ло|ли)$/;
-  const ruInfinitive = gloss => {
-    let words = String(gloss || "").split(/[;,(]/)[0].trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (words[0] === "не") words = words.slice(1);
-    if (!words.length || words[0] === "есть" || !RU_INF.test(words[0])) return false;
-    return !words.slice(1).some(w => RU_FIN.test(w));
-  };
-  const personalForm = (feats, gram) => /VerbForm=Fin/.test(feats || "")
-    || (/\d\s*л\.|повелит/i.test(gram || "") && !/инфинитив|причаст|деепр/i.test(gram || ""));
+  const ruInfinitive = gloss => LibText.ru.infinitive(gloss);
+  const personalForm = (feats, gram) => /VerbForm=Fin/.test(feats || "") || LibText.ru.personalGram(gram);
   const looksInfinitive = (gloss, feats, gram) => personalForm(feats, gram) && ruInfinitive(gloss);
   const squash = value => String(value || "").replace(/\s+/g, " ").trim();
 
@@ -157,7 +125,7 @@
     for (const item of input.words) {
       if (!Number.isInteger(item.start) || !Number.isInteger(item.end) ||
           item.start < cursor || item.end <= item.start || item.end > chars.length) {
-        throw new Error("неверные позиции слов");
+        throw new Error(T.badPositions);
       }
       cursor = item.end;
       const form = slice(item.start, item.end);
@@ -234,7 +202,7 @@
       const saved = localStorage.getItem(STORE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (!parsed || typeof parsed.cards !== "object") throw new Error("формат");
+        if (!parsed || typeof parsed.cards !== "object") throw new Error("format");
         cards = parsed.cards;
         return;
       }
@@ -250,7 +218,7 @@
         persist(cards);
       }
     } catch (error) {
-      storageError = "Браузер не дал прочитать сохранённые карточки. Проверь настройки хранилища.";
+      storageError = T.storageRead;
     }
   }
 
@@ -258,7 +226,7 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({ version: 2, cards: next }));
     } catch (error) {
-      storageError = "Не удалось сохранить: браузер запретил запись. Сделай резервную копию колоды.";
+      storageError = T.storageWrite;
       return false;
     }
     cards = next;
@@ -399,7 +367,7 @@
     chapterSelect.replaceChildren(...data.chapters.map((chapter, i) => {
       const option = document.createElement("option");
       option.value = String(i);
-      option.textContent = chapter.title || `Глава ${i + 1}`;
+      option.textContent = chapter.title || T.chapter(i + 1);
       return option;
     }));
     chapterSelect.hidden = false;
@@ -473,13 +441,11 @@
   }
 
   // Уровень (CEFR; в греческой сертификации Α1–Γ2): "B1", "A2–B1" — на границе, "?" — не ясен, "" — нет данных.
-  const LEVEL_TIP = "Уровень по шкале CEFR (в Греции — Α1…Γ2). «A2–B1» — на границе двух уровней, «?» — уровень не ясен. "
-    + "Слова из колод игры — уровень учебника, остальные — оценка языковой модели.";
+  // prefix — T.level.form («форма …») или T.level.word («слово …»)
   function showLevel(chip, level, prefix = "") {
     chip.hidden = !level;
-    chip.textContent = (prefix ? prefix + " " : "") + (level === "?" ? (prefix ? "?" : "уровень ?") : level);
-    chip.title = (prefix === "форма" ? "Уровень этой формы (аорист неправильного глагола — позже, чем правильного). "
-      : prefix === "слово" ? "Уровень самого слова (леммы). " : "") + LEVEL_TIP;
+    chip.textContent = (prefix ? prefix + " " : "") + (level === "?" ? (prefix ? "?" : T.level.unknown) : level);
+    chip.title = (prefix === T.level.form ? T.level.formTip : prefix === T.level.word ? T.level.wordTip : "") + T.level.tip;
   }
 
   const wiktionary = value => `https://en.wiktionary.org/wiki/${encodeURIComponent(String(value).toLocaleLowerCase("el"))}#Greek`;
@@ -560,7 +526,7 @@
       const info = wordInfo(word);
       return {
         head: /PROPN/.test(word.upos) ? word.form : word.form.toLocaleLowerCase("el"),
-        pos: "форма", meaning: info.gloss || info.formRu, meaningEn: "", gloss: "",
+        pos: T.pos.form, meaning: info.gloss || info.formRu, meaningEn: "", gloss: "",
         exampleRu: (same || !card.example) && word.s >= 0 ? data.sentences[word.s].ru : "",
         level: maxLevel(info.level, info.formLevel), formGram: info.gram, formRu: "", formLevel: info.formLevel,
         lemmaHead: info.head, lemmaMeaning: info.meaning, lemmaLevel: info.level,
@@ -574,7 +540,7 @@
       const phrase = same || list[0];
       const sentence = data.sentences[data.words[phrase.w[0]].s];
       return {
-        head: phrase.head, pos: "оборот", meaning: phrase.ru, meaningEn: "", gloss: "",
+        head: phrase.head, pos: T.pos.phrase, meaning: phrase.ru, meaningEn: "", gloss: "",
         exampleRu: (same || !card.example) && sentence ? sentence.ru : "", level: phrase.level,
       };
     }
@@ -690,7 +656,7 @@
     const all = Object.values(cards);
     const learning = all.filter(card => card.status !== "learned").length;
     deckCount.textContent = String(learning);
-    deckButton.setAttribute("aria-label", `Карточки: ${learning} учу, ${all.length - learning} выучил`);
+    deckButton.setAttribute("aria-label", T.deckLabel(learning, all.length - learning));
     $("#tab-learning-count").textContent = String(learning);
     $("#tab-learned-count").textContent = String(all.length - learning);
   }
@@ -700,28 +666,18 @@
     const known = [...elementsByKey.keys(), ...phrasesByKey.keys(), ...formsByKey.keys()].filter(key => cards[key]).length;
     const parts = [];
     const n = data.chapters.length;
-    if (n > 1) {
-      const word = n % 10 === 1 && n % 100 !== 11 ? "глава"
-        : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "главы" : "глав";
-      parts.push(`${n} ${word}`);
-    }
-    parts.push(`${data.words.length.toLocaleString("ru")} слов`, `${elementsByKey.size.toLocaleString("ru")} лемм`);
-    if (phrasesByKey.size) {
-      const n = phrasesByKey.size, a = n % 100, b = n % 10;
-      parts.push(`${n.toLocaleString("ru")} ${a > 10 && a < 20 ? "оборотов" : b === 1 ? "оборот" : b >= 2 && b <= 4 ? "оборота" : "оборотов"}`);
-    }
-    if (known) parts.push(`в колоде ${known}`);
-    if (textLevel) parts.push(`уровень ≈ ${textLevel.level}`);
+    if (n > 1) parts.push(T.meta.chapters(n));
+    parts.push(T.meta.words(data.words.length), T.meta.lemmas(elementsByKey.size));
+    if (phrasesByKey.size) parts.push(T.meta.phrases(phrasesByKey.size));
+    if (known) parts.push(T.meta.inDeck(known));
+    if (textLevel) parts.push(T.meta.level(textLevel.level));
     $("#book-meta").textContent = parts.join(" · ");
     $("#book-meta").title = textLevel ? textLevelTip(textLevel) : "";
   }
 
   // уровень текста по словарю (owntext.js): покрытие 95% — понятно с опорой на контекст, 98% — свободно
   let textLevel = null;
-  const pct = x => `${Math.round(x * 100)}%`;
-  const textLevelTip = t => `Уровень текста по словарю ≈ ${t.level}: при ${t.level} знакомы ${pct(t.coverage[t.level])} слов текста`
-    + (t.fluent !== t.level ? `, свободно (98%) — с ${t.fluent}` : " — читается свободно")
-    + `. Считается по уровням слов и их форм; частые слова A1–A2 есть в любом тексте, решает «хвост» редких.`;
+  const textLevelTip = T.textLevelTip;
 
   function refreshAll() {
     refreshHighlights();
@@ -816,8 +772,8 @@
         const info = wordInfo(word);
         gloss = info.gloss;
         if (info.inflected) {
-          const what = (info.gram.split(",")[0] || "форма").trim();
-          below = `${what} от ${bareHead(info.head)}` + (gloss ? "" : info.meaning ? ` (${info.meaning.split(";")[0]})` : "");
+          const what = (info.gram.split(",")[0] || T.margin.defaultWhat).trim();
+          below = T.margin.formOf(what, bareHead(info.head)) + (gloss ? "" : info.meaning ? ` (${info.meaning.split(";")[0]})` : "");
         }
       }
       // Служебные слова («(артикль)», «(частица)») на полях — только шум.
@@ -827,7 +783,7 @@
       note.className = item.unit ? "margin-note margin-note--phrase" : "margin-note";
       // уже выучено в игре — пометка зелёным: подсказка на полях для связности, учить не нужно
       const known = item.unit ? gameStatus(item.unit.head) : wordInfo(word).game;
-      if (known === "learned") { note.classList.add("margin-note--known"); note.title = "Выучено в игре"; }
+      if (known === "learned") { note.classList.add("margin-note--known"); note.title = T.marginKnown; }
       note.dataset.i = String(item.index);
       const greek = el("span", "margin-note__gr", note);
       greek.lang = "el";
@@ -876,7 +832,7 @@
   popover.className = "popover";
   popover.hidden = true;
   popover.setAttribute("role", "dialog");
-  popover.setAttribute("aria-label", "Слово");
+  popover.setAttribute("aria-label", T.popover.aria);
 
   const el = (tag, className, parent) => {
     const node = document.createElement(tag);
@@ -891,11 +847,11 @@
   const pPhraseHead = el("span", "popover__form", pPhraseTop);
   pPhraseHead.lang = "el";
   const pPhraseChip = el("span", "chip popover__pos popover__phrase-chip", pPhraseTop);
-  pPhraseChip.textContent = "оборот";
+  pPhraseChip.textContent = T.popover.phraseChip;
   const pPhraseLevel = el("span", "chip chip--level", pPhraseTop);
   const pPhraseRu = el("div", "popover__gloss", pPhrase);
   const pWordLabel = el("div", "popover__label", popover);
-  pWordLabel.textContent = "Слово в обороте";
+  pWordLabel.textContent = T.popover.wordInPhrase;
   const pTop = el("div", "popover__top", popover);
   const pForm = el("span", "popover__form", pTop);
   const pPos = el("span", "chip popover__pos", pTop);
@@ -910,7 +866,7 @@
   const pSentence = el("div", "popover__sentence", popover);
   const pSentenceToggle = el("button", "disclosure", pSentence);
   pSentenceToggle.type = "button";
-  pSentenceToggle.textContent = "Перевод предложения";
+  pSentenceToggle.textContent = T.popover.sentence;
   const pSentenceText = el("div", "popover__sentence-text", pSentence);
   const pActions = el("div", "popover__actions", popover);
   const pError = el("div", "popover__error", popover);
@@ -953,11 +909,12 @@
     // и само слово внутри оборота — запасные, ссылками ниже.
     const info = wordInfo(currentWord);
     const units = [];
-    if (currentPhrase) units.push({ key: currentPhrase.key, make: () => cardFromPhrase(currentPhrase), what: "Оборот", button: "Запомнить оборот", link: "" });
-    units.push({ key: currentWord.key, make: () => cardFromWord(currentWord), what: "Слово",
-      button: info.inflected ? "Запомнить слово" : "Запомнить", link: `или только слово «${bareHead(info.head)}»` });
-    if (info.inflected) units.push({ key: formCardKey(currentWord), make: () => cardFromForm(currentWord), what: "Форма",
-      button: "", link: `или эту форму «${currentWord.form}»` });
+    const P = T.popover;
+    if (currentPhrase) units.push({ key: currentPhrase.key, make: () => cardFromPhrase(currentPhrase), what: P.phrase, button: P.rememberPhrase, link: "" });
+    units.push({ key: currentWord.key, make: () => cardFromWord(currentWord), what: P.word,
+      button: info.inflected ? P.rememberWord : P.remember, link: P.onlyWord(bareHead(info.head)) });
+    if (info.inflected) units.push({ key: formCardKey(currentWord), make: () => cardFromForm(currentWord), what: P.form,
+      button: "", link: P.onlyForm(currentWord.form) });
     const [main, ...rest] = units;
     const card = cards[main.key];
     pActions.replaceChildren();
@@ -972,27 +929,27 @@
       }));
     } else if (card.status !== "learned") {
       const status = el("span", "popover__status");
-      status.textContent = `✓ ${main.what} в карточках`;
+      status.textContent = P.inCards(main.what);
       pActions.append(
         status,
-        button("Выучил", "button button--quiet", () => {
+        button(P.learnedBtn, "button button--quiet", () => {
           updateCards(next => { next[card.key].status = "learned"; next[card.key].learnedAt = new Date().toISOString(); });
-          toast("Отлично! Карточка перенесена в «Выучил».");
+          toast(P.movedToLearned);
         }),
       );
     } else {
       const status = el("span", "popover__status");
-      status.textContent = `✓ ${main.what} — выучено`;
+      status.textContent = P.learned(main.what);
       pActions.append(
         status,
-        button("Снова учить", "button button--quiet", () => {
+        button(P.again, "button button--quiet", () => {
           updateCards(next => { next[card.key].status = "learning"; delete next[card.key].learnedAt; });
         }),
       );
     }
     for (const unit of rest) {
       const extra = el("div", "popover__word-action", pActions);
-      if (cards[unit.key]) extra.textContent = `${unit.what.toLowerCase()} «${cardView(cards[unit.key]).head}» тоже в карточках`;
+      if (cards[unit.key]) extra.textContent = P.alsoInCards(unit.what, cardView(cards[unit.key]).head);
       else extra.append(button(unit.link, "link-button", () => {
         const rect = currentElement.getBoundingClientRect();
         const fresh = unit.make();
@@ -1033,7 +990,7 @@
     pPos.hidden = !info.pos;
 
     // сверху — перевод ЭТОЙ формы (в книге — в этом предложении); словарный перевод — только у леммы ниже
-    pGloss.textContent = info.gloss || (word.unknown ? "нет в словаре сайта" : info.inflected ? "перевод этой формы неизвестен" : "нет перевода");
+    pGloss.textContent = info.gloss || (word.unknown ? T.popover.notInDict : info.inflected ? T.popover.formUnknown : T.popover.noTranslation);
     pGloss.classList.toggle("popover__gloss--empty", !info.gloss);
     pEn.textContent = info.meaningEn && !info.inflected ? `en: ${info.meaningEn}` : "";
     pEn.hidden = !pEn.textContent;
@@ -1042,31 +999,31 @@
     pGram.hidden = !(info.inflected && info.gram);
     if (!pGram.hidden) {
       pGram.append(info.gram);
-      if (info.formLevel) { const chip = el("span", "chip chip--level", pGram); showLevel(chip, info.formLevel, "форма"); }
+      if (info.formLevel) { const chip = el("span", "chip chip--level", pGram); showLevel(chip, info.formLevel, T.level.form); }
     }
 
     pLemma.replaceChildren();
     pLemma.hidden = word.unknown;
-    if (info.inflected) pLemma.append("от ");
+    if (info.inflected) pLemma.append(T.popover.lemmaFrom);
     const head = el("b", "", pLemma);
     head.textContent = info.head;
     head.lang = "el";
     if (info.meaning && (info.inflected || info.meaning !== info.gloss)) pLemma.append(` — ${info.meaning}`);
-    if (info.level) { const chip = el("span", "chip chip--level", pLemma); showLevel(chip, info.level, info.inflected ? "слово" : ""); }
+    if (info.level) { const chip = el("span", "chip chip--level", pLemma); showLevel(chip, info.level, info.inflected ? T.level.word : ""); }
     pSeen.replaceChildren();
-    if (info.seen && !info.seen.startsWith("(")) pSeen.append(`в книгах переводили: ${info.seen}`);
+    if (info.seen && !info.seen.startsWith("(")) pSeen.append(T.popover.seen(info.seen));
     if (word.unknown || data.meta.source === "own") {
       if (pSeen.childNodes.length) pSeen.append(" · ");
       const link = el("a", "", pSeen);
       link.href = wiktionary(word.unknown ? word.form.replace(/['’]$/, "") : info.head.replace(/^(?:ο|η|το|οι|τα)\s+/, ""));
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Викисловарь ↗";
+      link.textContent = T.popover.wiktionary;
     }
     pSeen.hidden = !pSeen.childNodes.length;
     // в игре это слово (или оборот) уже есть
     const inGame = phrase ? gameStatus(phrase.head) || info.game : info.game;
-    pGame.textContent = inGame ? GAME_STATUS[inGame] + (phrase && gameStatus(phrase.head) ? " (оборот)" : "") : "";
+    pGame.textContent = inGame ? GAME_STATUS[inGame] + (phrase && gameStatus(phrase.head) ? T.gamePhrase : "") : "";
     pGame.className = `popover__game popover__game--${inGame || "none"}`;
     pGame.hidden = !inGame;
 
@@ -1078,7 +1035,7 @@
       return chip;
     }));
     pGrammar.hidden = labels.length === 0 || !pGram.hidden;
-    pRaw.textContent = [...unknown, ...(word.guess ? ["найдено без учёта ударений"] : [])].join(" · ");
+    pRaw.textContent = [...unknown, ...(word.guess ? [T.popover.noAccents] : [])].join(" · ");
     pRaw.hidden = !pRaw.textContent;
 
     const sentence = word.s >= 0 ? data.sentences[word.s] : null;
@@ -1243,14 +1200,13 @@
     if (!list.length) {
       const empty = el("div", "deck-empty");
       if (query) {
-        empty.textContent = "Ничего не найдено.";
+        empty.textContent = T.deck.nothingFound;
       } else if (activeTab === "learning" && tabCards.length) {
-        empty.textContent = levelFilter === "mine" ? `Карточек вашего уровня (${myLevel()} и ниже) пока нет — они в «выше» или без уровня.`
-          : "Карточек выше вашего уровня нет.";
+        empty.textContent = levelFilter === "mine" ? T.deck.noneMine(myLevel()) : T.deck.noneAbove;
       } else if (activeTab === "learning") {
-        empty.innerHTML = "Пока пусто. Нажми на любое слово в тексте и выбери <b>«Запомнить»</b> — карточка появится здесь.";
+        empty.innerHTML = T.deck.emptyLearningHtml;
       } else {
-        empty.innerHTML = "Здесь будут слова, которые ты отметил как <b>выученные</b>.";
+        empty.innerHTML = T.deck.emptyLearnedHtml;
       }
       deckList.replaceChildren(empty);
       return;
@@ -1279,9 +1235,8 @@
         chip.textContent = GAME_STATUS[inGame];
       } else if (card.status !== "learned" && cardBucket(card) === "mine") {
         const chip = el("span", "chip chip--game chip--game-reading", item);
-        chip.textContent = "→ в игре: «Слова из чтения»";
-        chip.title = "Карточки вашего уровня и ниже сами попадают в колоду игры «📖 Слова из чтения»."
-          + (inGame ? " Это слово есть и в колодах игры — прогресс у него общий." : "");
+        chip.textContent = T.deck.toGame;
+        chip.title = T.deck.toGameTip(inGame);
       } else if (inGame) {
         const chip = el("span", "chip chip--game chip--game-new", item);
         chip.textContent = GAME_STATUS.new;
@@ -1291,9 +1246,9 @@
       // карточка формы: ниже — что это за форма и от какого слова
       if (isFormKey(card.key) && card.lemmaHead) {
         const form = el("div", "card__form", item);
-        form.append([card.formGram, `от ${bareHead(card.lemmaHead)}${card.lemmaMeaning ? ` — ${card.lemmaMeaning}` : ""}`].filter(Boolean).join(" · "));
-        if (card.formLevel) { const chip = el("span", "chip chip--level", form); showLevel(chip, card.formLevel, "форма"); }
-        if (card.lemmaLevel) { const chip = el("span", "chip chip--level", form); showLevel(chip, card.lemmaLevel, "слово"); }
+        form.append([card.formGram, LibText.from(bareHead(card.lemmaHead), card.lemmaMeaning)].filter(Boolean).join(" · "));
+        if (card.formLevel) { const chip = el("span", "chip chip--level", form); showLevel(chip, card.formLevel, T.level.form); }
+        if (card.lemmaLevel) { const chip = el("span", "chip chip--level", form); showLevel(chip, card.lemmaLevel, T.level.word); }
       }
       // слово встретилось в изменённой форме — она тоже в карточке, но вторым планом
       if (!isPhraseKey(card.key) && !isFormKey(card.key) && card.form && isInflected(card.form, card.head)) {
@@ -1302,7 +1257,7 @@
         gr.lang = "el";
         gr.textContent = card.form;
         form.append([card.formRu && ` — ${card.formRu}`, card.formGram && ` · ${card.formGram}`].filter(Boolean).join(""));
-        if (card.formLevel) { const chip = el("span", "chip chip--level", form); showLevel(chip, card.formLevel, "форма"); }
+        if (card.formLevel) { const chip = el("span", "chip chip--level", form); showLevel(chip, card.formLevel, T.level.form); }
       }
 
       if (card.example) {
@@ -1315,24 +1270,24 @@
 
       const actions = el("div", "card__actions", item);
       if (card.status === "learned") {
-        actions.append(button("Снова учить", "link-button", () =>
+        actions.append(button(T.deck.again, "link-button", () =>
           updateCards(next => { next[card.key].status = "learning"; delete next[card.key].learnedAt; })));
       } else {
-        actions.append(button("Выучил ✓", "link-button", () =>
+        actions.append(button(T.deck.learned, "link-button", () =>
           updateCards(next => { next[card.key].status = "learned"; next[card.key].learnedAt = new Date().toISOString(); })));
       }
       if (elementsByKey.has(card.key) || phrasesByKey.has(card.key) || formsByKey.has(card.key)) {
-        actions.append(button("Найти в тексте", "link-button", () => revealInText(card.key), false));
+        actions.append(button(T.deck.find, "link-button", () => revealInText(card.key), false));
       }
-      actions.append(button("Удалить", "link-button link-button--danger", () => {
+      actions.append(button(T.deck.remove, "link-button link-button--danger", () => {
         const removed = cards[card.key];
         updateCards(next => { delete next[card.key]; });
-        toast(`«${card.head}» удалено`, "Вернуть", () =>
+        toast(T.deck.removed(card.head), T.deck.undo, () =>
           updateCards(next => { next[removed.key] = removed; }));
       }));
       if (card.fromOtherBook && card.book) {
         const source = el("span", "card__book", actions);
-        source.textContent = `из «${card.book}»`;
+        source.textContent = T.deck.fromBook(card.book);
       }
       return item;
     }));
@@ -1364,7 +1319,7 @@
 
   const cardInflected = card => !isPhraseKey(card.key) && !isFormKey(card.key) && card.form && isInflected(card.form, card.head);
   const formNote = card => isFormKey(card.key) && card.lemmaHead
-    ? [card.formGram, `от ${bareHead(card.lemmaHead)}${card.lemmaMeaning ? ` — ${card.lemmaMeaning}` : ""}`].filter(Boolean).join(", ") : "";
+    ? [card.formGram, LibText.from(bareHead(card.lemmaHead), card.lemmaMeaning)].filter(Boolean).join(", ") : "";
   // лицевая сторона: слово (лемма), а встреченная форма — рядом, вторым планом
   const frontText = card => cardInflected(card) ? `${card.head || card.key} (${card.form})` : (card.head || card.key);
   const formText = card => [card.form, card.formRu && `— ${card.formRu}`, card.formGram && `(${card.formGram})`].filter(Boolean).join(" ");
@@ -1373,7 +1328,7 @@
     const meaning = card.meaning || card.gloss || card.meaningEn || "";
     const base = card.pos ? `${meaning} (${card.pos})` : meaning;
     if (formNote(card)) return `${meaning} (${formNote(card)})`;
-    return cardInflected(card) ? `${base}; в тексте: ${formText(card)}` : base;
+    return cardInflected(card) ? base + T.export.inText(formText(card)) : base;
   }
 
   function ankiFront(card) {
@@ -1388,7 +1343,7 @@
     if (formNote(card)) parts.push(`<small>${escapeHtml(formNote(card))}</small>`);
     if (cardInflected(card)) {
       parts.push(`<br><i>${escapeHtml(card.form)}</i>${card.formRu ? ` — ${escapeHtml(card.formRu)}` : ""}`
-        + (card.formGram || card.formLevel ? ` <small>(${escapeHtml([card.formGram, card.formLevel && card.formLevel !== "?" ? "форма " + card.formLevel : ""].filter(Boolean).join("; "))})</small>` : ""));
+        + (card.formGram || card.formLevel ? ` <small>(${escapeHtml([card.formGram, card.formLevel && card.formLevel !== "?" ? T.export.formLevel(card.formLevel) : ""].filter(Boolean).join("; "))})</small>` : ""));
     }
     if (card.example) {
       const example = escapeHtml(card.example);
@@ -1406,7 +1361,7 @@
       build: list => [
         "#separator:tab",
         "#html:true",
-        "#deck:Греческий из книг",
+        "#deck:" + T.export.ankiDeck,
         "#tags column:3",
         ...list.map(card => [
           oneLine(ankiFront(card)),
@@ -1414,18 +1369,18 @@
           "greek-reader",
         ].join("\t")),
       ].join("\n") + "\n",
-      hint: "<b>Anki:</b> Файл → Импорт → выбери скачанный файл. Колода «Греческий из книг» создастся сама; тип записей — «Basic» («Основная»).",
+      hint: T.export.hints.anki,
     },
     quizlet: {
       filename: "greek-cards-quizlet.txt",
       copy: true,
       build: list => list.map(card => `${oneLine(frontText(card))}\t${oneLine(backText(card))}`).join("\n"),
-      hint: "<b>Quizlet:</b> текст уже скопирован (и скачан файлом).<ol><li>Создать → Учебный модуль → «Импорт».</li><li>Вставь текст (Ctrl+V).</li><li>Между термином и определением — <b>Tab</b>, между карточками — <b>новая строка</b>.</li></ol>",
+      hint: T.export.hints.quizlet,
     },
     brainscape: {
       filename: "greek-cards-brainscape.csv",
       build: list => list.map(card => csvRow([frontText(card), backText(card)])).join("\r\n") + "\r\n",
-      hint: "<b>Brainscape:</b> в колоде (deck) → Add cards → Import → загрузи скачанный CSV. Первый столбец — вопрос, второй — ответ.",
+      hint: T.export.hints.brainscape,
     },
     csv: {
       filename: "greek-cards.csv",
@@ -1440,7 +1395,7 @@
           card.status === "learned" ? "learned" : "learning",
         ])),
       ].join("\r\n") + "\r\n",
-      hint: "<b>Таблица CSV</b> (UTF-8, разделитель — запятая). Если Excel показывает всё в одной колонке: Данные → Из текста/CSV.",
+      hint: T.export.hints.csv,
     },
   };
 
@@ -1476,14 +1431,14 @@
     const exporter = EXPORTERS[kind];
     const list = exportCards();
     if (!list.length) {
-      toast("Нет карточек для экспорта.");
+      toast(T.export.none);
       return;
     }
     const content = exporter.build(list);
     download(exporter.filename, content, exporter.bom);
     if (exporter.copy) await copyText(content);
     const hint = $("#export-hint");
-    hint.innerHTML = `${exporter.hint}<br><span style="opacity:.75">Карточек: ${list.length}.</span>`;
+    hint.innerHTML = `${exporter.hint}<br><span style="opacity:.75">${T.export.count(list.length)}</span>`;
     hint.hidden = false;
   }
 
@@ -1491,7 +1446,7 @@
     const stamp = new Date().toISOString().slice(0, 10);
     download(`greek-cards-backup-${stamp}.json`,
       JSON.stringify({ version: 2, exported: new Date().toISOString(), cards }, null, 2));
-    toast("Резервная копия сохранена в «Загрузки».");
+    toast(T.export.backupSaved);
   }
 
   function loadBackup(file) {
@@ -1500,7 +1455,7 @@
       try {
         const parsed = JSON.parse(String(reader.result));
         const incoming = parsed && parsed.cards;
-        if (!incoming || typeof incoming !== "object") throw new Error("формат");
+        if (!incoming || typeof incoming !== "object") throw new Error("format");
         let added = 0;
         updateCards(next => {
           for (const [key, card] of Object.entries(incoming)) {
@@ -1509,9 +1464,9 @@
             added += 1;
           }
         });
-        toast(`Добавлено карточек: ${added}.`);
+        toast(T.export.backupAdded(added));
       } catch (error) {
-        toast("Это не похоже на резервную копию колоды.");
+        toast(T.export.backupBad);
       }
     };
     reader.readAsText(file);
@@ -1558,11 +1513,11 @@
   try {
     data = normalizeData(raw);
   } catch (error) {
-    fail(`Ошибка в данных книги: ${error.message}. Пересобери её: python tools/library/bookconverter.py <id>.`);
+    fail(T.badData(error.message));
     return;
   }
   if (!data) {
-    fail("Нет данных книги. Собери её: python tools/library/bookconverter.py <id>.");
+    fail(T.noData);
     return;
   }
 
@@ -1583,10 +1538,10 @@
     notice.textContent = options.notice;
     notice.hidden = false;
   } else if (data.version === 1) {
-    notice.textContent = "Книга в старом формате: нет перевода предложений и словарных значений. Пересобери её конвертером (tools/library).";
+    notice.textContent = T.oldFormat;
     notice.hidden = false;
   } else if (data.meta.complete === false) {
-    notice.textContent = "Перевод неполный: провайдер упёрся в лимит. Запусти конвертер ещё раз — он продолжит с того же места.";
+    notice.textContent = T.incomplete;
     notice.hidden = false;
   }
   if (storageError) toast(storageError);

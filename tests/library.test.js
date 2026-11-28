@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+globalThis.LibText = require('../content/ru/library.js');   // как на странице: тексты подключены раньше
 const Own = require('../library/owntext.js');
 const LIB = path.join(__dirname, '..', 'library');
 const readJs = file => { const s = fs.readFileSync(path.join(LIB, file), 'utf8'); return JSON.parse(s.slice(s.indexOf('{'), s.trimEnd().replace(/;$/, '').lastIndexOf('}') + 1)); };
@@ -83,14 +84,15 @@ test('мои тексты: хранилище в браузере — сохра
   assert.deepStrictEqual(S2.importFile('copy.json', JSON.stringify(newer)), { added: 0, updated: 1, skipped: 1, limited: 0 });
   assert.deepStrictEqual(S2.importFile('Σημειώσεις.txt', 'Ένα κείμενο.'), { added: 1, updated: 0, skipped: 0, limited: 0 });
   assert.ok(S2.list().some(t => t.title === 'Σημειώσεις'));
-  assert.throws(() => S2.importFile('x.json', '{"texts": []}'), /не копия/);
-  assert.throws(() => S2.importFile('ru.txt', 'по-русски'), /нет греческого/);
+  assert.throws(() => S2.importFile('x.json', '{"texts": []}'), e => e.code === 'notBackup' && /не копия/.test(LibText.own.errorText(e)));
+  assert.throws(() => S2.importFile('x.json', 'не json'), e => e.code === 'notBackupJson');
+  assert.throws(() => S2.importFile('ru.txt', 'по-русски'), e => e.code === 'noGreek' && LibText.own.errorText(e) === 'В файле «ru.txt» нет греческого текста.');
   // пределы: не больше LIMITS.texts текстов, каждый до LIMITS.chars знаков (и при вставке, и при загрузке копии)
   const big = 'α'.repeat(Own.LIMITS.chars + 1);
-  assert.throws(() => S2.put({ text: big }), e => e.limit && /100 000/.test(e.message));
+  assert.throws(() => S2.put({ text: big }), e => e.limit && e.code === 'tooLong' && /100 000/.test(LibText.own.errorText(e)));
   assert.ok(S2.put({ text: 'α'.repeat(Own.LIMITS.chars) }), 'ровно предел — можно');
   while (S2.list().length < Own.LIMITS.texts) S2.put({ text: 'Κείμενο ' + S2.list().length });
-  assert.throws(() => S2.put({ text: 'Ακόμα ένα' }), e => e.limit && /не больше 30/.test(e.message));
+  assert.throws(() => S2.put({ text: 'Ακόμα ένα' }), e => e.limit && e.code === 'tooMany' && /не больше 30/.test(LibText.own.errorText(e)));
   const one = S2.list()[0]; assert.ok(S2.put({ id: one.id, text: 'Διορθωμένο' }), 'править свой — можно и на пределе');
   const extra = { app: 'logos-own-texts', version: 1, texts: [{ id: 'tx1', title: 'x', text: 'Νέο', created: '2026', updated: '2026' }, { id: 'tx2', title: 'y', text: big, created: '2026', updated: '2026' }] };
   assert.deepStrictEqual(S2.importFile('copy.json', JSON.stringify(extra)), { added: 0, updated: 0, skipped: 0, limited: 2 });
