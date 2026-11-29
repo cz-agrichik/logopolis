@@ -1726,12 +1726,12 @@ def encode_data(data: dict) -> str:
 
 def save_book_html(data: dict, path: Path) -> None:
     """Один самодостаточный HTML: шаблон standalone.html + library/reader.css + тексты читалки (content/ru/library.js)
-    + её хранилище (core/reading/store.js) + reader.js + данные внутри."""
+    + её логика (core/reading/: слова, хранилище, книга, карточки, экспорт) + reader.js + данные внутри."""
     template_path = BASE_DIR / "standalone.html"
     parts = {name: LIB_DIR / name for name in ("reader.css", "reader.js")}
     parts["texts"] = REPO_DIR / "content" / "ru" / "library.js"
-    parts["store"] = REPO_DIR / "core" / "reading" / "store.js"
-    missing = [str(p) for p in (template_path, *parts.values()) if not p.is_file()]
+    core = [REPO_DIR / "core" / "reading" / f"{name}.js" for name in ("words", "store", "book", "cards", "export")]
+    missing = [str(p) for p in (template_path, *parts.values(), *core) if not p.is_file()]
     if missing:
         raise SystemExit("Для --html нужны файлы: " + ", ".join(missing))
 
@@ -1739,8 +1739,8 @@ def save_book_html(data: dict, path: Path) -> None:
     css = parts["reader.css"].read_text(encoding="utf-8")
     js = parts["reader.js"].read_text(encoding="utf-8")
     texts_js = parts["texts"].read_text(encoding="utf-8")
-    store_js = parts["store"].read_text(encoding="utf-8")
     safe = lambda code: code.replace("</script", "<\\/script").replace("</style", "<\\/style")
+    core_js = "".join(f"<script>\n{safe(p.read_text(encoding='utf-8'))}\n</script>\n" for p in core)
     data_js = "window.GREEK_BOOK_DATA = " + encode_data(data).replace("</", "<\\/") + ";"
 
     replacements = [
@@ -1753,7 +1753,7 @@ def save_book_html(data: dict, path: Path) -> None:
             raise SystemExit(f"Не нашёл в standalone.html строку для замены: {pattern.pattern}")
         page = pattern.sub(lambda _m, v=value: v, page, count=1)
     # Скрипты — в конец body: inline-скрипты не умеют defer, а читалке нужен готовый DOM.
-    scripts = f"<script>\n{data_js}\n</script>\n<script>\n{safe(texts_js)}\n</script>\n<script>\n{safe(store_js)}\n</script>\n<script>\n{safe(js)}\n</script>\n"
+    scripts = f"<script>\n{data_js}\n</script>\n<script>\n{safe(texts_js)}\n</script>\n{core_js}<script>\n{safe(js)}\n</script>\n"
     page = page.replace("</body>", scripts + "</body>", 1)
     page = re.sub(r"<title>.*?</title>", lambda _m: f"<title>{html_escape(data['title'])}</title>", page, count=1)
     page = page.replace('<html lang="ru">',
@@ -1847,7 +1847,7 @@ def resolve_chapters(book: dict) -> list[Path]:
 
 
 def fold(form: str) -> str:
-    """Ключ формы в словаре сайта. Так же считает library/owntext.js: NFC, строчные, ς → σ, ’ → '."""
+    """Ключ формы в словаре сайта. Так же считает core/reading/owntext.js: NFC, строчные, ς → σ, ’ → '."""
     return unicodedata.normalize("NFC", form).lower().replace("ς", "σ").replace("\u2019", "'")
 
 
@@ -1941,7 +1941,7 @@ def level_top(level) -> int:
 
 
 def text_level(data: dict) -> dict | None:
-    """Уровень текста по словарю — как textLevel() в library/owntext.js: самый низкий уровень, при котором знакомы
+    """Уровень текста по словарю — как textLevel() в core/reading/owntext.js: самый низкий уровень, при котором знакомы
     95% слов текста (98% — свободно). Уровень слова в тексте — наибольший из уровня леммы и уровня формы;
     имена и слова без уровня не считаются. Ципф: частых A1–A2 много в любом тексте, решает «хвост» редких."""
     text, lemmas, forms = data.get("text", ""), data.get("lemmas", {}), data.get("forms", {}) or {}

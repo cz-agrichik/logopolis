@@ -14,6 +14,8 @@
 // ============================================================
 
 const ReaderStore = (() => {
+  // уровни — core/reading/words.js (в Node — require)
+  const W = typeof ReaderWords !== 'undefined' ? ReaderWords : require('./words.js');
   /** Ключи. Порядок — для raw(): по нему аккаунт видит, что читалка что-то поменяла. */
   const KEYS = {
     texts: 'greek-reader:own-texts:v1',     // «Мои тексты»: { version: 1, texts: { id: { id, title, text, created, updated, stats } } }
@@ -24,7 +26,11 @@ const ReaderStore = (() => {
   // прежние версии: один свой текст без названия; список лемм вместо карточек
   const LEGACY = { text: 'greek-reader:own-text', lemmas: 'greek-reader:remembered-lemmas:v1' };
   const GAME_KEY = 'greekgame.learn.v1';   // сохранение обучения игры (Learn.KEY) — только читаем
-  const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  const LEVELS = W.LEVELS;
+  /** Статус слова в игре: чем дальше, тем больше. */
+  const RANK = { new: 1, learning: 2, learned: 3 };
+  /** Самый продвинутый из статусов («выучено» главнее «учится», пустое — ничего). */
+  const bestStatus = (...list) => list.reduce((a, b) => (RANK[b] || 0) > (RANK[a] || 0) ? b : a, '');
   /** Пределы «Моих текстов»: сколько текстов и сколько знаков в одном (глава книги — 30–60 тысяч). */
   const LIMITS = { texts: 30, chars: 100000 };
   /** Свой текст длиннее (читалка и так не даёт больше LIMITS.chars) в аккаунт не идёт — живёт только в этом браузере. */
@@ -49,8 +55,6 @@ const ReaderStore = (() => {
   const summary = v => ({ texts: Object.keys((v && v.texts) || {}).length, cards: Object.keys((v && v.deck) || {}).length });
   /** В снимке ничего нет (уровень и поля без текстов и карточек — не в счёт). */
   const isEmpty = v => !v || (!Object.keys(v.texts || {}).length && !Object.keys(v.deck || {}).length);
-  /** Верхний уровень из «A2–B1» (номер в LEVELS; -1 — нет). */
-  const levelTop = level => { const p = String(level || '').split('–').filter(x => LEVELS.includes(x)); return p.length ? LEVELS.indexOf(p[p.length - 1]) : -1; };
 
   function open(storage) {
     const get = key => { if (!storage) return null; try { return storage.getItem(key); } catch (e) { return null; } };
@@ -170,8 +174,7 @@ const ReaderStore = (() => {
 
     /** Что учится и выучено в игре — по сохранению обучения: { words: Map(ключ слова → new | learning | learned), level }.
      *  Прогресс — у слова (ключ — wordKey, как Decks.wordKey); level — самая высокая включённая встроенная колода. */
-    function game(wordKey) {
-      const RANK = { new: 1, learning: 2, learned: 3 };
+    function game(wordKey = W.wordKey) {
       const words = new Map();
       const state = json(GAME_KEY);
       if (!state || !Array.isArray(state.decks)) return { words, level: '' };
@@ -234,7 +237,19 @@ const ReaderStore = (() => {
     };
   }
 
-  return Object.assign(open, { KEYS, GAME_KEY, LEVELS, LIMITS, SYNC_MAX_CHARS, hasGreek, titleOf, hash, summary, isEmpty, levelTop });
+  /** Резервная копия колоды — файл JSON. */
+  const deckBackup = cards => JSON.stringify({ version: 2, exported: new Date().toISOString(), cards }, null, 2);
+  /** Карточки из копии, которых в колоде cards ещё нет: { add: { ключ: карточка }, added }. Не копия — исключение (code 'format'). */
+  function deckRestore(cards, text) {
+    const parsed = JSON.parse(String(text));
+    const incoming = parsed && parsed.cards;
+    if (!incoming || typeof incoming !== 'object') throw fail('format');
+    const add = {};
+    for (const [key, card] of Object.entries(incoming)) if (card && typeof card === 'object' && !cards[key]) add[key] = card;
+    return { add, added: Object.keys(add).length };
+  }
+
+  return Object.assign(open, { KEYS, GAME_KEY, LEVELS, LIMITS, SYNC_MAX_CHARS, hasGreek, titleOf, hash, summary, isEmpty, bestStatus, deckBackup, deckRestore });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ReaderStore;

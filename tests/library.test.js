@@ -1,11 +1,11 @@
 'use strict';
-// Библиотека: разбор своего текста по словарю сайта (library/owntext.js) и данные на диске.
+// Библиотека: разбор своего текста по словарю сайта (core/reading/owntext.js) и данные на диске.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 globalThis.LibText = require('../content/ru/library.js');   // как на странице: тексты подключены раньше
-const Own = require('../library/owntext.js');
+const Own = require('../core/reading/owntext.js');
 const ReaderStore = require('../core/reading/store.js');
 const memStorage = (mem = {}) => ({ mem, getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } });
 const LIB = path.join(__dirname, '..', 'library');
@@ -140,7 +140,7 @@ test('хранилище читалки: мой уровень, поля, что
   assert.strictEqual(R.margin.on(), true);
   R.margin.set(false); assert.strictEqual(st.mem['greek-reader:margin-notes'], 'off'); assert.strictEqual(R.margin.on(), false);
   R.margin.set(true); assert.strictEqual(st.mem['greek-reader:margin-notes'], 'on');
-  assert.deepStrictEqual(ReaderStore.levelTop('A2–B1'), 2);
+  assert.deepStrictEqual(require('../core/reading/words.js').levelTop('A2–B1'), 2);
   // обучение игры: прогресс у слова (v2), «новое» — из колод игры, не из «Слов из чтения»; уровень — по включённым встроенным
   const key = w => w.toLowerCase();
   assert.deepStrictEqual(R.game(key), { words: new Map(), level: '' }, 'игры нет');
@@ -195,4 +195,111 @@ test('уровень текста по словарю: покрытие 95% (п�
   assert.strictEqual(L.level, 'A2'); assert.strictEqual(L.fluent, 'B1');
   assert.ok(Math.abs(L.coverage.A2 - 0.96) < 1e-9);
   assert.strictEqual(Own.textLevel({ text: 'α', words: [], lemmas: {} }), null, 'слишком мало слов — уровня нет');
+});
+
+// ---------- логика читалки без страницы (core/reading): книга, карточки, перенос, экспорт — на демо-книге ----------
+const RW = require('../core/reading/words.js');
+const Book = require('../core/reading/book.js');
+const Cards = require('../core/reading/cards.js');
+const Export = require('../core/reading/export.js');
+const demo = () => Book.open(readJs('books/demo.js'));
+const kit = (book, statuses = {}) => Cards(book, { lang: LibText.cardLang, gameStatus: h => statuses[RW.wordKey(h)] || '' });
+const at = (book, f) => book.words.findIndex(w => w.form === f);
+
+test('читалка: книга — индексы, предложения, абзацы; испорченные позиции — код ошибки', () => {
+  const b = demo(), i = at(b, 'πίνει'), w = b.words[i];
+  assert.strictEqual(b.title, 'Ένα ήσυχο πρωί');
+  assert.ok(b.nested, 'слова — внутри своих предложений');
+  assert.deepStrictEqual(b.wordsByKey.get('πίνω'), [i]);
+  assert.deepStrictEqual(b.formsByKey.get(RW.formCardKey(w)), [i]);
+  assert.strictEqual(b.sentenceOf(w).text, 'Κάθε πρωί πίνει καφέ στο μπαλκόνι και διαβάζει ένα βιβλίο.');
+  assert.strictEqual(b.findSentence(' Κάθε πρωί  πίνει καφέ στο μπαλκόνι και διαβάζει ένα βιβλίο. '), w.s, 'пробелы не в счёт');
+  assert.deepStrictEqual([0, at(b, 'Μαρία'), at(b, 'Σήμερα')].map(j => b.paragraphOfWord[j]), [0, 1, 2]);
+  assert.ok(b.has('πίνω') && b.has(RW.formCardKey(w)) && !b.has('phrase:κάτι'));
+  assert.strictEqual(b.firstWord('πίνω'), i);
+  assert.strictEqual(b.firstWord('phrase:κάτι'), undefined);
+  assert.throws(() => Book.open({ text: 'αβ', words: [{ start: 1, end: 2 }, { start: 0, end: 1 }] }), e => e.code === 'badPositions');
+  assert.strictEqual(Book.open({ text: '', words: [] }), null);
+});
+
+test('читалка: карточки слова, формы и оборота — переводы из книги; в другой книге — сохранённые', () => {
+  const b = demo(), w = b.words[at(b, 'πίνει')], k = kit(b, { 'πίνω': 'learning' });
+  const info = k.wordInfo(w);
+  assert.deepStrictEqual([info.head, info.inflected, info.meaning, info.game], ['πίνω', true, 'пить', 'learning']);
+  const word = k.fromWord(w);
+  assert.deepStrictEqual(Object.keys(word), ['key', 'form', 'example', 'book', 'addedAt', 'status', 'saved'], 'формат карточки прежний');
+  assert.deepStrictEqual([word.key, word.form, word.book, word.status, word.saved.meaning, word.saved.head], ['πίνω', 'πίνει', 'Ένα ήσυχο πρωί', 'learning', 'пить', 'πίνω']);
+  assert.ok(word.saved.formGram && word.saved.exampleRu, 'форма и перевод предложения — из книги');
+  const form = k.fromForm(w);
+  assert.deepStrictEqual([form.key, form.kind, form.saved.pos, form.saved.lemmaHead, form.saved.lemmaMeaning],
+    ['form:πίνει|πίνω', 'form', LibText.reader.pos.form, 'πίνω', 'пить']);
+  const v = k.view(word);
+  assert.strictEqual(v.fromOtherBook, false);
+  for (const f of Cards.FIELDS) assert.ok(f in v);
+  // в другой книге слова нет — показываем сохранённый перевод
+  const other = kit(Book.open(Own.build('Έριξε μια ματιά.', dict())));
+  const ov = other.view(word);
+  assert.deepStrictEqual([ov.fromOtherBook, ov.meaning, ov.head], [true, 'пить', 'πίνω']);
+  // оборот (свой текст по словарю сайта)
+  const t = Book.open(Own.build('Ρίχνει μια γρήγορη ματιά.', dict())), kt = kit(t);
+  const p = kt.fromPhrase(t.phrases[0]);
+  assert.deepStrictEqual([p.key, p.kind, p.form, p.saved.meaning, p.saved.pos], ['phrase:ρίχνω μια ματιά', 'phrase', 'Ρίχνει μια γρήγορη ματιά', 'взглянуть', LibText.reader.pos.phrase]);
+  assert.strictEqual(kt.inDeck({ [p.key]: p }), 1);
+  // уровни и поиск
+  assert.strictEqual(Cards.bucket({ level: 'A2–B1' }, 'B1'), 'mine');
+  assert.strictEqual(Cards.bucket({ level: 'B2' }, 'B1'), 'above');
+  assert.strictEqual(Cards.bucket({ level: '?' }, 'B1'), 'none');
+  assert.ok(Cards.matches(v, 'пить') && !Cards.matches(v, 'море'));
+  assert.ok(Cards.inflected(v) && !Cards.inflected(k.view(form)));
+});
+
+test('читалка: перенос карточек под пересобранную книгу — новая лемма, старая модель, список лемм', () => {
+  const b = demo(), w = b.words[at(b, 'πίνει')], k = kit(b);
+  const sentence = b.sentenceOf(w).text;
+  const old = { 'πίνομαι': { key: 'πίνομαι', form: 'πίνει', example: sentence, status: 'learning', meaning: 'старое' } };
+  const r = k.refresh(old);
+  assert.ok(r.changed);
+  assert.deepStrictEqual(Object.keys(r.cards), ['πίνω'], 'лемма сменилась — карточка переехала на новый ключ');
+  assert.strictEqual(r.cards['πίνω'].saved.meaning, 'пить');
+  assert.ok(!('meaning' in r.cards['πίνω']), 'переводы — только в saved');
+  assert.ok('πίνομαι' in old, 'исходная колода не тронута');
+  const sea = b.words[at(b, 'θάλασσα')];
+  const r2 = k.refresh({ [sea.key]: { key: sea.key, head: sea.key, status: 'learning', addedAt: 'x', needsDetails: true } });
+  assert.deepStrictEqual([r2.cards[sea.key].form, r2.cards[sea.key].example, r2.cards[sea.key].book, r2.cards[sea.key].needsDetails],
+    ['θάλασσα', b.sentenceOf(sea).text, 'Ένα ήσυχο πρωί', undefined], 'карточку из старого списка лемм дополнили из книги');
+  const fresh = k.fromWord(w);
+  assert.strictEqual(k.refresh({ [fresh.key]: fresh }).changed, false, 'свежая карточка — без изменений');
+});
+
+test('читалка: экспорт — Anki, Quizlet, Brainscape, CSV; что уходит в экспорт', () => {
+  const b = demo(), w = b.words[at(b, 'πίνει')], k = kit(b);
+  const word = { ...k.fromWord(w), addedAt: '2026-11-02T10:00:00Z' }, form = { ...k.fromForm(w), addedAt: '2026-11-01T10:00:00Z' };
+  const learned = { ...k.fromWord(b.words[at(b, 'θάλασσα')]), status: 'learned' };
+  const list = Export.select([word, form, learned].map(k.view), false);
+  assert.deepStrictEqual(list.map(c => c.key), ['form:πίνει|πίνω', 'πίνω'], 'без выученных, по дате добавления');
+  assert.strictEqual(Export.select([word, learned].map(k.view), true).length, 2);
+  const L = LibText.exportLabels;
+  const anki = Export.build('anki', list, L).split('\n');
+  assert.deepStrictEqual(anki.slice(0, 4), ['#separator:tab', '#html:true', '#deck:' + LibText.reader.export.ankiDeck, '#tags column:3']);
+  assert.strictEqual(anki[5].split('\t').length, 3);
+  assert.ok(anki[5].startsWith('<b>πίνω</b><br><span') && anki[5].endsWith('\tgreek-reader'));
+  assert.deepStrictEqual(Export.build('quizlet', list, L).split('\n'), [
+    'πίνει\tпьёт (настоящее время, 3 л. ед. ч., от πίνω — пить)',   // форма — и от какого слова
+    'πίνω (πίνει)\tпить (гл.); в тексте: πίνει — пьёт (настоящее время, 3 л. ед. ч.)',   // слово — и встреченная форма
+  ]);
+  const bs = Export.build('brainscape', list, L);
+  assert.ok(bs.endsWith('\r\n') && bs.split('\r\n')[1].startsWith('"πίνω (πίνει)","пить ('));
+  const csv = Export.build('csv', list, L).split('\r\n');
+  assert.ok(csv[0].startsWith('"greek","word_form"') && csv[2].startsWith('"πίνω","πίνει"') && csv[2].endsWith('"Ένα ήσυχο πρωί","2026-11-02","learning"'));
+  assert.ok(Export.FORMATS.csv.bom && Export.FORMATS.quizlet.copy);
+});
+
+test('читалка: резервная копия колоды — файл и загрузка (только новые карточки)', () => {
+  const cards = { a: { key: 'a', status: 'learning' } };
+  const backup = ReaderStore.deckBackup(cards);
+  assert.deepStrictEqual(JSON.parse(backup).cards, cards);
+  assert.deepStrictEqual(ReaderStore.deckRestore({}, backup), { add: cards, added: 1 });
+  assert.deepStrictEqual(ReaderStore.deckRestore(cards, backup), { add: {}, added: 0 });
+  assert.throws(() => ReaderStore.deckRestore(cards, '{"x":1}'), e => e.code === 'format');
+  assert.throws(() => ReaderStore.deckRestore(cards, 'не json'), SyntaxError);
 });

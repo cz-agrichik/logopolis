@@ -95,7 +95,7 @@ content/ru/library.js   platform/account.js (часть library → ReaderStore)
 
 ## Шаги
 
-Сделано: 0, 1, 2.
+Сделано: 0, 1, 2, 3.
 
 0. **Страховка: снимки читалки.** Добавить в `tests/golden.js` (или отдельный прогон) страницы читалки: полка, демо-книга,
    карточка слова, оборота и формы, панель «Мои карточки», окно экспорта, свой текст, узкий экран. Дальше каждый шаг
@@ -110,6 +110,12 @@ content/ru/library.js   platform/account.js (часть library → ReaderStore)
 3. **Логика → `core/reading/`:** `words.js` (один `wordKey`), `book.js`, `owntext.js`, `cards.js`, `export.js`.
    Тесты на демо-книге: карточки из формы / оборота / слова, переводы, перенос карточек под пересобранную книгу, строки экспорта.
    Готово, когда: `reader.js` не считает ничего, кроме того, что на странице; снимки совпадают.
+   Сделано так: `ReaderBook.open(данные)` — книга с индексами; `ReaderCards(книга, { lang, gameStatus })` — «русские» правила
+   и подписи подставляет страница (`LibText.cardLang`), статус в игре — функцией; `ReaderExport.build(формат, карточки,
+   LibText.exportLabels)`; резервная копия колоды — `ReaderStore.deckBackup` / `deckRestore`; `OwnText` переехал в
+   `core/reading/owntext.js` (название «Свой текст» — параметром). `Decks.wordKey` зовёт `ReaderWords.wordKey`.
+   Проверка «ядро чистое» (`tests/boundary.test.js`) идёт по всем файлам `core/`, а не только по тем, что грузит игра.
+   На странице остались заметки на полях (они зависят от раскладки строк), окна и кнопки.
 4. **«Слова из чтения» → `core/reading/forgame.js`.** `ui/desktop/school.js` только зовёт. Тесты: уровень, статусы, без перевода
    — не берём.
 5. **Интерфейс → `library/ui/`, LIBRARY_ASSETS + LIB_V.** `reader.js` → `library/ui/reader.js`, `library.js` → `library/ui/shelf.js`,

@@ -20,7 +20,7 @@ function loadAccount({ config = {}, protocol = 'https:', learn = false, city = f
   const core = city ? ['content/ru/words.js', ...require('./load-core').CORE_FILES]
     : learn ? [...require('./load-core').CORE_FILES.filter(f => f.startsWith('core/util') || f.startsWith('core/defs') || f.startsWith('core/learning/')), 'content/ru/words.js'] : [];
   if (learn && !city) core.unshift(core.pop());   // слова — раньше ядра
-  for (const f of [...new Set([...core, 'core/reading/store.js']), 'platform/account-config.js', 'platform/account.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  for (const f of [...new Set([...core, 'core/reading/words.js', 'core/reading/store.js']), 'platform/account-config.js', 'platform/account.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   vm.runInContext(`Object.assign(ACCOUNT_CONFIG, ${JSON.stringify(config)}); this.Account = Account;`, ctx);
   return { A: ctx.Account, store, ctx };
 }

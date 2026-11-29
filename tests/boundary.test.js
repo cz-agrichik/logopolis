@@ -8,7 +8,9 @@ const { ROOT, CORE_FILES } = require('./load-core');
 
 const stripComments = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 
-for (const f of CORE_FILES) {
+// всё ядро: и то, что грузит игра (CORE_FILES), и то, что только у читалки (core/reading/)
+const walkJs = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkJs(d + '/' + e.name) : e.name.endsWith('.js') ? [d + '/' + e.name] : []);
+for (const f of [...new Set([...CORE_FILES, ...walkJs('core')])]) {
   test('ядро чистое: ' + f, () => {
     const code = stripComments(fs.readFileSync(path.join(ROOT, f), 'utf8'));
     for (const bad of ['document', 'window', 'localStorage', 'sessionStorage', 'location', 'navigator', 'speechSynthesis'])

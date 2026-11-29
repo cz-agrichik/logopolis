@@ -1,11 +1,16 @@
-// «Свой текст»: разбор любого греческого текста прямо в браузере по словарю сайта (dict.js).
-// Текст никуда не отправляется. Словарь собирает tools/library/bookconverter.py из всех разобранных
-// книг: форма → [лемма, часть речи, грамматика, как форму переводили], лемма → значения, обороты.
-// Здесь — только поиск: форма как есть, потом без ударений; обороты — по леммам, с промежутком до 2 слов.
-(function (root) {
-  "use strict";
-  // хранилище читалки (название по умолчанию, «есть ли греческий») — core/reading/store.js; на странице подключён раньше
-  const RS = typeof ReaderStore !== "undefined" ? ReaderStore : require("../core/reading/store.js");
+'use strict';
+// ============================================================
+//  «Свой текст»: разбор любого греческого текста прямо в браузере по словарю сайта (library/dict.js).
+//  Текст никуда не отправляется. Словарь собирает tools/library/bookconverter.py из всех разобранных
+//  книг: форма → [лемма, часть речи, грамматика, как форму переводили], лемма → значения, обороты.
+//  Здесь — только поиск: форма как есть, потом без ударений; обороты — по леммам, с промежутком до 2 слов.
+//  И уровень текста по словарю (для книг и своих текстов). Без страницы и русского текста.
+// ============================================================
+
+const OwnText = (() => {
+  // ключи и уровни — core/reading/words.js; название по умолчанию и «есть ли греческий» — core/reading/store.js (в Node — require)
+  const W = typeof ReaderWords !== "undefined" ? ReaderWords : require("./words.js");
+  const RS = typeof ReaderStore !== "undefined" ? ReaderStore : require("./store.js");
 
   // Ключ формы — так же, как fold() в bookconverter.py: NFC, строчные, ς → σ, ’ → '.
   const fold = value => String(value).normalize("NFC").toLowerCase().replace(/ς/g, "σ").replace(/’/g, "'");
@@ -107,13 +112,9 @@
     return found;
   }
 
-  // «Свой текст» — из content/ru/library.js (LibText), если он подключён.
-  const untitled = () => (typeof LibText !== "undefined" && LibText.own.untitled) || "";
-  /** Название по умолчанию — первая непустая строка (до 60 символов). */
-  const titleOf = text => RS.titleOf(text) || untitled();
-
-  /** Данные для GreekReader.start — тот же формат, что у книги (версия 3), плюс сводка в meta. */
-  function build(input, dict, title) {
+  /** Данные для GreekReader.start — тот же формат, что у книги (версия 3), плюс сводка в meta.
+   *  untitled — название, когда его нет и в тексте ни одной непустой строки (и название единственной главы). */
+  function build(input, dict, title, untitled = "") {
     indexes(dict);
     const text = String(input || "").normalize("NFC").replace(/\r\n?/g, "\n").replace(/^\n+|\s+$/g, "");
     const chars = Array.from(text);
@@ -153,9 +154,9 @@
     const phrases = matchPhrases(words, spans.length, dict);
     return {
       version: 3,
-      title: title || titleOf(text),
+      title: title || RS.titleOf(text) || untitled,
       text,
-      chapters: [{ title: untitled(), start: 0, end: chars.length }],
+      chapters: [{ title: untitled, start: 0, end: chars.length }],
       sentences: spans.map(([a, b]) => [a, b, ""]),
       lemmas,
       words,
@@ -169,11 +170,7 @@
   // уровень, при котором знаком 95% слов текста (порог понимания с опорой на контекст и словарь), «свободно» — 98%.
   // Уровень слова в тексте — наибольший из уровня леммы и уровня её формы (аорист, род. п. мн. ч.…).
   // Имена, незнакомые словарю слова и слова без уровня (нет ответа, «?») не считаются.
-  const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
-  const levelTop = level => {
-    const parts = String(level || "").split("–").filter(x => LEVELS.includes(x));
-    return parts.length ? LEVELS.indexOf(parts[parts.length - 1]) : -1;
-  };
+  const LEVELS = W.LEVELS, levelTop = W.levelTop;
   function textLevel(raw) {
     const chars = Array.from(String(raw && raw.text || ""));
     const lemmas = raw.lemmas || {}, forms = raw.forms || {};
@@ -184,7 +181,7 @@
       const lemma = levelTop((lemmas[w.key] || {}).level);
       if (lemma < 0) { skipped += 1; continue; }
       const form = chars.slice(w.start, w.end).join("");
-      const formLevel = levelTop(w.formLevel || (forms[`${fold(form).replace(/^'+|'+$/g, "")}|${w.key}`] || [])[2]);
+      const formLevel = levelTop(w.formLevel || (forms[`${W.foldForm(form)}|${w.key}`] || [])[2]);
       counts[Math.max(lemma, formLevel)] += 1;
       total += 1;
     }
@@ -201,9 +198,7 @@
   }
 
   // «Мои тексты» хранит ReaderStore (core/reading/store.js): ключи, формат, пределы, копия.
-  const hasGreek = RS.hasGreek;
+  return { build, fold, splitSentences, hasGreek: RS.hasGreek, textLevel };
+})();
 
-  const api = { build, fold, splitSentences, titleOf, hasGreek, textLevel, levelTop, LEVELS };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.OwnText = api;
-})(typeof window !== "undefined" ? window : globalThis);
+if (typeof module !== "undefined" && module.exports) module.exports = OwnText;

@@ -8,9 +8,9 @@
 | Где | Что |
 |---|---|
 | `library/index.html` | Полка: список книг и «Свой текст». Ссылки — из Кипропедии («Библиотека: читать тексты») и экрана «Обучение». |
-| `library/read.html` | Читалка: `?book=<id>` — книга, `?own` — свой текст. Поменяли `reader.js`, `reader.css`, `owntext.js` или `library.js` — поднимите `?v=` у них в `index.html` и `read.html` (сброс кеша браузера). |
-| `library/reader.js`, `reader.css` | Читалка: карточка слова и оборота, колода «Запомнить», поля, экспорт в Anki / Quizlet / Brainscape / CSV. Оформление — как в игре: пергамент, Noto Serif, терракотовая шапка с меандром, золотые главные кнопки. |
-| `library/owntext.js` | Свой текст: разбор прямо в браузере по словарю сайта (формы, без ударений, элизии, обороты по леммам). «Мои тексты» хранит `ReaderStore` (`core/reading/store.js`). |
+| `library/read.html` | Читалка: `?book=<id>` — книга, `?own` — свой текст. Поменяли `reader.js`, `reader.css`, `library.js` или подключённые файлы `core/reading/`, `content/ru/library.js`, `platform/` — поднимите `?v=` у всех в `index.html` и `read.html` (одна версия, сброс кеша браузера). |
+| `library/reader.js`, `reader.css` | Читалка (только страница): карточка слова и оборота, колода «Запомнить», поля, экспорт в Anki / Quizlet / Brainscape / CSV. Логика — `core/reading/` (`book.js`, `cards.js`, `export.js`, `words.js`, `store.js`). Оформление — как в игре: пергамент, Noto Serif, терракотовая шапка с меандром, золотые главные кнопки. |
+| `core/reading/owntext.js` | Свой текст: разбор прямо в браузере по словарю сайта (формы, без ударений, элизии, обороты по леммам). «Мои тексты» хранит `ReaderStore` (`core/reading/store.js`). |
 | `library/library.js` | Полка и открытие книги или своего текста. |
 | `library/catalog.js`, `dict.js`, `books/<id>.js` | Каталог, словарь сайта, книги — **создаёт конвертер**, руками не править. Переводы строк — `\n` и на Windows (в git файл не меняется целиком). |
 | `library/local/` | Личная полка: книги из `private/`. В `.gitignore`, видна только при запуске с диска. |

@@ -26,8 +26,8 @@ const Reading = {
   sync() {
     if (!Learn.state) return false;
     const all = Object.values(readerStore().deck.cards());
-    const top = ReaderStore.levelTop;
-    const mine = ReaderStore.LEVELS.indexOf(readingLevel());
+    const top = ReaderWords.levelTop;
+    const mine = ReaderWords.LEVELS.indexOf(readingLevel());
     const bare = h => String(h || '').replace(/^(ο|η|το|οι|τα)\s+/, '');
     const cards = [];
     for (const c of all) {

@@ -2,7 +2,8 @@
 // ============================================================
 //  Тексты библиотеки и читалки (library/): подписи грамматики, сообщения, уведомления, подсказки экспорта,
 //  полка и «Мои тексты», окно «Этот браузер устарел» — и правила русского языка (склонение после чисел,
-//  «перевод — инфинитив?»). Логика — в library/*.js; план переделки читалки по слоям — library/DESIGN.md.
+//  «перевод — инфинитив?») — для логики читалки (core/reading/: cardLang, exportLabels, коды ошибок → текст).
+//  Страницы — library/*.js; план переделки читалки по слоям — library/DESIGN.md.
 //  Подключают страницы библиотеки (index.html, read.html) и самодостаточная читалка (bookconverter.py --html);
 //  в Node (тесты) — require.
 // ============================================================
@@ -184,7 +185,7 @@ const LibText = (() => {
       loadFail: 'Не удалось загрузить книгу.',
     },
 
-    // ---------- «Мои тексты» (library/library.js, library/owntext.js) ----------
+    // ---------- «Мои тексты» (library/library.js, core/reading/store.js) ----------
     own: {
       untitled: 'Свой текст',
       known: share => `знакомо ${share}%`,
@@ -248,6 +249,14 @@ const LibText = (() => {
     },
   };
   const OWN_ERRORS = texts.own.errors;
+  /** Подпись части речи разбора: «гл.», «сущ. + арт.». */
+  texts.uposLabel = upos => String(upos || '').split('+').map(tag => texts.UPOS[tag] || '').filter(Boolean).join(' + ');
+  /** «Русские» правила и подписи для карточек читалки (core/reading/cards.js: ReaderCards(book, { lang })). */
+  texts.cardLang = { infinitive: texts.ru.infinitive, personalGram: texts.ru.personalGram, uposLabel: texts.uposLabel,
+    formPos: texts.reader.pos.form, phrasePos: texts.reader.pos.phrase };
+  /** Подписи экспорта (core/reading/export.js). */
+  texts.exportLabels = { inText: texts.reader.export.inText, formLevel: texts.reader.export.formLevel,
+    ankiDeck: texts.reader.export.ankiDeck, from };
   return texts;
 })();
 

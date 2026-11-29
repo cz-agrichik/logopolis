@@ -207,12 +207,12 @@
     if (status.textContent === O.loadingDict) status.textContent = "";
 
     const read = (item, note) => {
-      const data = window.OwnText.build(item.text, window.GREEK_DICT, item.title);
+      const data = OwnText.build(item.text, window.GREEK_DICT, item.title, O.untitled);
       $("#own").hidden = true;
       document.body.classList.remove("own-mode");
       const again = $("#own-again");
       if (item.id) { again.href = `read.html?own=${encodeURIComponent(item.id)}&edit`; again.hidden = false; }
-      window.GreekReader.start(data, { notice: (note ? note + " " : "") + O.summary(data.meta, data.phrases.length, window.OwnText.textLevel(data)) });
+      window.GreekReader.start(data, { notice: (note ? note + " " : "") + O.summary(data.meta, data.phrases.length, OwnText.textLevel(data)) });
       window.scrollTo(0, 0);
       return data;
     };
@@ -232,14 +232,14 @@
     });
     go.addEventListener("click", () => {
       const text = area.value;
-      if (!window.OwnText.hasGreek(text)) {
+      if (!OwnText.hasGreek(text)) {
         status.textContent = O.pasteGreek;
         area.focus();
         return;
       }
       const draft = { id: saved ? saved.id : null, title: name.value, text };
-      const data = window.OwnText.build(text, window.GREEK_DICT, name.value.trim() || undefined);
-      const level = window.OwnText.textLevel(data);
+      const data = OwnText.build(text, window.GREEK_DICT, name.value.trim() || undefined, O.untitled);
+      const level = OwnText.textLevel(data);
       const stats = { known: data.meta.known, total: data.meta.total, phrases: data.phrases.length, level: level ? level.level : "" };
       let item = null;
       let note = "";
