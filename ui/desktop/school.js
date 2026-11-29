@@ -16,24 +16,18 @@ const SCHOOL_SECTIONS = [
 const ST_NAMES = { new: 'новое', learning: 'учится', learned: 'выучено' };
 
 // ---------- слова из чтения: карточки читалки библиотеки → колода «📖 Слова из чтения» ----------
-// Читалка (library/) хранит свои карточки в localStorage (READER_DECK_KEY), игра их только читает — у каждого
+// Читалка (library/) хранит свои карточки сама (ReaderStore — core/reading/store.js), игра их только читает — у каждого
 // ключа один писатель, вкладки не затирают друг друга. Берутся карточки, которые в читалке ещё учатся, уровня
-// ученика и ниже (READER_LEVEL_KEY — выбирается в читалке; по умолчанию — по включённым колодам игры).
-const READER_DECK_KEY = 'greek-reader:deck:v2', READER_LEVEL_KEY = 'greek-reader:my-level';
-const READING_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const readingLevel = () => {
-  const own = BrowserIO.load(READER_LEVEL_KEY);
-  return READING_LEVELS.includes(own) ? own : Decks.planLevel(Learn.state);
-};
+// ученика и ниже (мой уровень — выбирается в читалке; по умолчанию — по включённым колодам игры).
+const readerStore = () => ReaderStore(BrowserIO.storage());
+const readingLevel = () => readerStore().level.get() || Decks.planLevel(Learn.state);
 const Reading = {
   /** Карточки читалки → колода игры. Возвращает, изменилась ли колода. */
   sync() {
     if (!Learn.state) return false;
-    let deck = null;
-    try { deck = JSON.parse(BrowserIO.load(READER_DECK_KEY) || 'null'); } catch (e) { deck = null; }
-    const all = deck && deck.cards && typeof deck.cards === 'object' ? Object.values(deck.cards) : [];
-    const top = l => { const p = String(l || '').split('–').filter(x => READING_LEVELS.includes(x)); return p.length ? READING_LEVELS.indexOf(p[p.length - 1]) : -1; };
-    const mine = READING_LEVELS.indexOf(readingLevel());
+    const all = Object.values(readerStore().deck.cards());
+    const top = ReaderStore.levelTop;
+    const mine = ReaderStore.LEVELS.indexOf(readingLevel());
     const bare = h => String(h || '').replace(/^(ο|η|το|οι|τα)\s+/, '');
     const cards = [];
     for (const c of all) {

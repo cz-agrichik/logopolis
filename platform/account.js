@@ -67,9 +67,6 @@ const Account = {
   onBusy: null,
   onChange: null,
   MAX_DOC: 1000000,   // байт: документ Firestore — до 1 МиБ (и firestore.rules — до 1 000 000 знаков)
-  /** Ключи читалки в localStorage (library/owntext.js, library/reader.js). */
-  LIB: { texts: 'greek-reader:own-texts:v1', deck: 'greek-reader:deck:v2', level: 'greek-reader:my-level', margin: 'greek-reader:margin-notes' },
-  LIB_MAX_CHARS: 300000,   // текст длиннее (читалка и так не даёт больше 100 000) — только в этом браузере
   MAX_TEXT_DOC: 600000,    // байт на документ текста (и firestore.rules)
 
   load() {
@@ -87,7 +84,7 @@ const Account = {
     this.state = s;
     this.held = null; this.stale = false; this.unwatch = null; this.reloadNeeded = false; this.sent = null;
     this.lastLearnText = typeof Learn !== 'undefined' ? (() => { try { return localStorage.getItem(Learn.KEY); } catch (e) { return null; } })() : null;
-    this.lastLibRaw = this.libRaw();
+    this.lastLibRaw = this.reader().raw();
     this.save();
     return s;
   },
@@ -123,13 +120,14 @@ const Account = {
       row: r => r._learn || null,
       empty: v => !v || Learn.isEmptySnap(v),
     },
-    // читалка: карточки слов, уровень, поля и оглавление своих текстов; prepare — до замены скачать сами тексты (все сразу)
+    // читалка: карточки слов, уровень, поля и оглавление своих текстов (ReaderStore.snapshot); prepare — до замены скачать
+    // сами тексты (все сразу)
     library: {
-      get: () => Account.libLocal(),
+      get: () => Account.reader().snapshot(),
       prepare: (v, id) => Account.fetchTexts(v, id),
       set: (v, got) => Account.applyLibrary(v, got),
       row: r => r._library || null,
-      empty: v => !v || (!Object.keys(v.texts || {}).length && !Object.keys(v.deck || {}).length),
+      empty: v => ReaderStore.isEmpty(v),
     },
   },
   hasLearn() { return typeof Learn !== 'undefined' && !!Learn.state; },
@@ -364,7 +362,7 @@ const Account = {
   },
   /** Читалка пишет в localStorage сама (и на своей странице) — раз в несколько секунд смотрим, не поменялось ли (AccountUI, library/sync.js). */
   libraryCheck() {
-    const raw = this.libRaw();
+    const raw = this.reader().raw();
     if (raw === this.lastLibRaw) return false;
     this.lastLibRaw = raw;
     this.localChanged();
@@ -446,40 +444,14 @@ const Account = {
   partRef(db, id, part) { return this.userRef(db, id).collection('data').doc(part); },
   textRef(db, id, tid) { return this.userRef(db, id).collection('texts').doc(tid); },
 
-  // ---------- читалка: свои тексты, карточки слов, уровень, поля ----------
-  libRaw() {
-    try { return Object.values(this.LIB).map(k => localStorage.getItem(k)).join('\u0001'); } catch (e) { return null; }
+  // ---------- читалка: свои тексты, карточки слов, уровень, поля — ключи и форматы знает ReaderStore ----------
+  reader() {
+    if (!this.readerStore) { let s = null; try { s = localStorage; } catch (e) { s = null; } this.readerStore = ReaderStore(s); }
+    return this.readerStore;
   },
-  readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
-  /** Свои тексты читалки: { id: текст } (как в library/owntext.js). */
-  localTexts() { const db = this.readJson(this.LIB.texts); return (db && db.texts && typeof db.texts === 'object') ? db.texts : {}; },
-  /** Отпечаток текста: по нему видно, поменялся ли он (без скачивания). Тот же JSON, что уходит в документ текста. */
-  textHash(json) {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < json.length; i++) { h ^= json.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return json.length.toString(36) + '-' + h.toString(36);
-  },
-  /** Снимок читалки: { texts: { id: { title, updated, hash } }, deck, level, margin } или null (хранилища нет). */
-  libLocal() {
-    try { localStorage.getItem(this.LIB.deck); } catch (e) { return null; }
-    if (typeof localStorage === 'undefined') return null;
-    const texts = {}, cache = this.hashCache || (this.hashCache = new Map());
-    for (const [id, t] of Object.entries(this.localTexts())) {
-      if (!t || typeof t.text !== 'string' || t.text.length > this.LIB_MAX_CHARS) continue;
-      const key = `${t.updated}|${t.text.length}|${t.title}`;
-      let c = cache.get(id);
-      if (!c || c.key !== key) cache.set(id, c = { key, hash: this.textHash(JSON.stringify(t)) });
-      texts[id] = { title: String(t.title || ''), updated: String(t.updated || ''), hash: c.hash };
-    }
-    const deck = this.readJson(this.LIB.deck);
-    const get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-    return { texts, deck: (deck && deck.cards) || {}, level: get(this.LIB.level), margin: get(this.LIB.margin) };
-  },
-  /** Сводка для экрана выбора: сколько своих текстов и карточек слов. */
-  librarySummary(v) { return { texts: Object.keys((v && v.texts) || {}).length, cards: Object.keys((v && v.deck) || {}).length }; },
   /** Скачать тексты, которых здесь нет или которые другие, — одной транзакцией, со сверкой отпечатков. { id: текст }. */
   async fetchTexts(v, accountId) {
-    const local = this.libLocal() || { texts: {} };
+    const local = this.reader().snapshot() || { texts: {} };
     const need = Object.keys(v.texts || {}).filter(id => !local.texts[id] || local.texts[id].hash !== v.texts[id].hash);
     if (!need.length) return {};
     const db = await this.fbDb(), docs = {};
@@ -487,25 +459,17 @@ const Account = {
     const got = {};
     for (const id of need) {
       const json = docs[id].exists ? await this.unpack(docs[id].data()) : null;
-      if (!json || this.textHash(json) !== v.texts[id].hash) throw 'remoteChanged';   // в аккаунте уже другое — сверим заново
+      if (!json || ReaderStore.hash(json) !== v.texts[id].hash) throw 'remoteChanged';   // в аккаунте уже другое — сверим заново
       got[id] = JSON.parse(json);
     }
     return got;
   },
-  /** Читалку из аккаунта — в этот браузер: тексты из оглавления (скачанные — got, остальные уже здесь), карточки, уровень, поля.
-   *  Свои тексты длиннее LIB_MAX_CHARS живут только здесь — остаются. */
+  /** Читалку из аккаунта — в этот браузер (ReaderStore.apply); поменялось — страницу перезагрузить. */
   applyLibrary(v, got = {}) {
-    if (!v || typeof localStorage === 'undefined') return;
-    const have = this.localTexts(), texts = {};
-    for (const id of Object.keys(v.texts || {})) if (got[id] || have[id]) texts[id] = got[id] || have[id];
-    for (const [id, t] of Object.entries(have)) if (!(id in texts) && t && typeof t.text === 'string' && t.text.length > this.LIB_MAX_CHARS) texts[id] = t;
-    const set = (k, val) => { if (val) localStorage.setItem(k, val); else localStorage.removeItem(k); };
-    const before = this.libRaw();
-    set(this.LIB.texts, JSON.stringify({ version: 1, texts }));
-    set(this.LIB.deck, JSON.stringify({ version: 2, cards: v.deck || {} }));
-    set(this.LIB.level, v.level || '');
-    set(this.LIB.margin, v.margin || '');
-    this.lastLibRaw = this.libRaw();
+    if (!v) return;
+    const r = this.reader(), before = r.raw();
+    r.apply(v, got);
+    this.lastLibRaw = r.raw();
     if (this.lastLibRaw !== before) this.reloadNeeded = true;
   },
   /** Поля строки, по которым видно, поменялась ли она (без дат). */
@@ -538,7 +502,7 @@ const Account = {
     if (lib) {
       p.libJson = JSON.stringify(lib);
       if (p.libJson !== sent.lib) p.lib = await this.packDoc(p.libJson);
-      const was = sent.libIndex || {}, items = this.localTexts();
+      const was = sent.libIndex || {}, items = this.reader().ownTexts();
       for (const [id, meta] of Object.entries(lib.texts)) if (!was[id] || was[id].hash !== meta.hash)
         p.texts.push([id, await this.packDoc(JSON.stringify(items[id]), { hash: meta.hash }, this.MAX_TEXT_DOC)]);
       for (const id of Object.keys(was)) if (!lib.texts[id]) p.gone.push(id);

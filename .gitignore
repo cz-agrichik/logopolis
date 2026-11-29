@@ -10,3 +10,7 @@ tools/library/cache/
 tools/library/private/
 tools/library/out/
 library/local/
+
+# ключ сервисного аккаунта Google (скачивается как logos-cyprus-<номер>.json) — только в секрет GitHub, не в репозиторий
+logos-cyprus-*.json
+*-adminsdk-*.json

@@ -7,6 +7,8 @@
 
   // Тексты читалки — content/ru/library.js (LibText): подключается раньше этого файла.
   const T = LibText.reader;
+  // хранилище читалки — core/reading/store.js (ReaderStore): ключи и форматы знает только оно
+  const store = ReaderStore((() => { try { return window.localStorage || null; } catch (error) { return null; } })());
   const $ = selector => document.querySelector(selector);
   const book = $("#book");
 
@@ -56,42 +58,15 @@
   // Игра и библиотека — один сайт, у них общее хранилище браузера. Обучение игры читаем (не пишем).
   // Прогресс в игре — у слова, а не у карточки (ключ — как Decks.wordKey): выучили слово в любой колоде,
   // в том числе в «Словах из чтения», — оно «выучено в игре» и здесь.
-  const GAME_KEY = "greekgame.learn.v1";
-  const LEVEL_KEY = "greek-reader:my-level";
   const gameWordKey = front => String(front || "").normalize("NFC").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim()
     .replace(/^(ο|η|το|οι|τα) /, "").replace(/άω$/, "ώ");
   const game = { words: new Map(), level: "" };
   const GAME_RANK = { new: 1, learning: 2, learned: 3 };
-  function loadGame() {
-    game.words = new Map();
-    game.level = "";
-    let state = null;
-    try { state = JSON.parse(localStorage.getItem(GAME_KEY) || "null"); } catch (error) { state = null; }
-    if (!state || !Array.isArray(state.decks)) return;
-    const progress = state.progress || {}, byWord = state.v >= 2;   // до v2 прогресс был у карточки
-    const put = (key, status) => { if (!game.words.has(key) || GAME_RANK[status] > GAME_RANK[game.words.get(key)]) game.words.set(key, status); };
-    const statusOf = p => p ? (p.rev >= 0 ? "learned" : "learning") : "";
-    if (byWord) for (const [key, p] of Object.entries(progress)) if (p) put(key, statusOf(p));
-    let best = -1;
-    for (const deck of state.decks) {
-      const m = deck.builtin && /^([ab][12])-/.exec(deck.id || "");
-      if (deck.active && m) best = Math.max(best, LEVEL_ORDER.indexOf(m[1].toUpperCase()));
-      for (const card of deck.cards || []) {
-        const key = gameWordKey(card.front), p = byWord ? null : progress[card.id];
-        if (p) put(key, statusOf(p));
-        else if (!deck.reading) put(key, "new");   // «новое» — только из колод игры: «Слова из чтения» — это наши же карточки
-      }
-    }
-    game.level = best >= 0 ? LEVEL_ORDER[best] : "";
-  }
+  function loadGame() { Object.assign(game, store.game(gameWordKey)); }
   const gameStatus = head => game.words.get(gameWordKey(head)) || "";
   const bestStatus = (...list) => list.reduce((a, b) => (GAME_RANK[b] || 0) > (GAME_RANK[a] || 0) ? b : a, "");
   const GAME_STATUS = T.game;
-  function myLevel() {
-    let own = "";
-    try { own = localStorage.getItem(LEVEL_KEY) || ""; } catch (error) { own = ""; }
-    return LEVEL_ORDER.includes(own) ? own : game.level || "A1";
-  }
+  const myLevel = () => store.level.get() || game.level || "A1";
   // Форма слова и лемма: ключ формы «ξύπνησαν|ξυπνώ» — как form_key() в bookconverter.py
   const foldForm = value => String(value || "").normalize("NFC").toLowerCase().replace(/ς/g, "σ").replace(/\u2019/g, "'").replace(/^'+|'+$/g, "");
   const bareHead = head => String(head || "").replace(/^(?:ο|η|το|οι|τα|ένας|μία|μια|ένα)\s+/i, "");
@@ -190,33 +165,18 @@
     };
   }
 
-  // ───────────────────── Колода (localStorage) ─────────────────────
+  // ───────────────────── Колода (ReaderStore) ─────────────────────
 
-  const STORE_KEY = "greek-reader:deck:v2";
-  const LEGACY_STORE_KEY = "greek-reader:remembered-lemmas:v1";
   let cards = {};
   let storageError = "";
 
   function loadDeck() {
     try {
-      const saved = localStorage.getItem(STORE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (!parsed || typeof parsed.cards !== "object") throw new Error("format");
-        cards = parsed.cards;
-        return;
-      }
-      // Переезд со старой версии: там хранился только список лемм.
-      const legacy = JSON.parse(localStorage.getItem(LEGACY_STORE_KEY) || "[]");
-      if (Array.isArray(legacy) && legacy.length) {
-        const now = new Date().toISOString();
-        for (const key of legacy) {
-          if (typeof key === "string" && key) {
-            cards[key] = { key, head: key, status: "learning", addedAt: now, needsDetails: true };
-          }
-        }
+      const got = store.deck.load();
+      if (got && got.legacy) {   // переезд со старой версии: там хранился только список лемм
+        Object.assign(cards, got.cards);
         persist(cards);
-      }
+      } else if (got) cards = got.cards;
     } catch (error) {
       storageError = T.storageRead;
     }
@@ -224,7 +184,7 @@
 
   function persist(next) {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ version: 2, cards: next }));
+      store.deck.save(next);
     } catch (error) {
       storageError = T.storageWrite;
       return false;
@@ -696,9 +656,7 @@
   const page = $("#page");
   const margin = $("#margin");
   const marginToggle = $("#margin-toggle");
-  const MARGIN_PREF_KEY = "greek-reader:margin-notes";
-  let marginEnabled = true;
-  try { marginEnabled = localStorage.getItem(MARGIN_PREF_KEY) !== "off"; } catch (error) { /* не страшно */ }
+  let marginEnabled = store.margin.on();
   let paragraphOfWord = [];
 
   function computeParagraphs() {
@@ -1601,7 +1559,7 @@
   });
   marginToggle.addEventListener("click", () => {
     marginEnabled = !marginEnabled;
-    try { localStorage.setItem(MARGIN_PREF_KEY, marginEnabled ? "on" : "off"); } catch (error) { /* ок */ }
+    try { store.margin.set(marginEnabled); } catch (error) { /* ок */ }
     renderMarginNotes();
   });
 
@@ -1631,8 +1589,8 @@
   });
   // Синхронизация между вкладками с открытыми книгами и с игрой (выучила слово — на полях оно позеленеет).
   window.addEventListener("storage", event => {
-    if (event.key === GAME_KEY || event.key === LEVEL_KEY) { loadGame(); refreshAll(); return; }
-    if (event.key !== STORE_KEY) return;
+    if (event.key === ReaderStore.GAME_KEY || event.key === ReaderStore.KEYS.level) { loadGame(); refreshAll(); return; }
+    if (event.key !== ReaderStore.KEYS.deck) return;
     loadDeck();
     refreshAll();
   });
@@ -1640,7 +1598,7 @@
   for (const b of document.querySelectorAll("[data-lf]")) b.addEventListener("click", () => { levelFilter = b.dataset.lf; renderDeckList(); });
   const levelSelect = $("#my-level");
   if (levelSelect) levelSelect.addEventListener("change", () => {
-    try { localStorage.setItem(LEVEL_KEY, levelSelect.value); } catch (error) { /* не сохранится — не страшно */ }
+    try { store.level.set(levelSelect.value); } catch (error) { /* не сохранится — не страшно */ }
     refreshAll();
   });
   }

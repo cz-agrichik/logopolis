@@ -1,7 +1,7 @@
 // Библиотека: список книг и «Мои тексты» (index.html), открытие книги или своего текста в читалке (read.html).
 // Каталог — catalog.js (книги сайта); личная полка — local/catalog.js, есть только на своём
 // компьютере (library/local/ в .gitignore) и подключается только при запуске с диска.
-// «Мои тексты» хранятся в браузере посетителя (OwnText.Store поверх localStorage) — на сайт не уходят.
+// «Мои тексты» хранятся в браузере посетителя (ReaderStore — core/reading/store.js) — на сайт не уходят.
 (() => {
   "use strict";
 
@@ -9,8 +9,8 @@
   const S = LibText.shelf, O = LibText.own;
   const $ = selector => document.querySelector(selector);
   const esc = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const noStorage = { getItem: () => null, setItem() { throw Object.assign(new Error("noStorage"), { code: "noStorage" }); }, removeItem() {} };
-  const store = window.OwnText ? window.OwnText.Store(window.localStorage || noStorage) : null;
+  const storage = (() => { try { return window.localStorage || null; } catch (error) { return null; } })();
+  const store = ReaderStore(storage).texts;   // нет хранилища — запись бросит noStorage
   try { if (store) store.migrate(); } catch (error) { /* хранилище недоступно */ }
 
   const site = (window.GREEK_LIBRARY && window.GREEK_LIBRARY.books) || [];
@@ -151,7 +151,7 @@
         total.added && O.imported.added(total.added),
         total.updated && O.imported.updated(total.updated),
         total.skipped && O.imported.skipped(total.skipped),
-        total.limited && O.imported.limited(total.limited, window.OwnText.LIMITS.texts),
+        total.limited && O.imported.limited(total.limited, ReaderStore.LIMITS.texts),
         ...errors,
       ].filter(Boolean).join(" ") || O.nothingAdded);
     });

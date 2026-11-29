@@ -4,6 +4,8 @@
 // Здесь — только поиск: форма как есть, потом без ударений; обороты — по леммам, с промежутком до 2 слов.
 (function (root) {
   "use strict";
+  // хранилище читалки (название по умолчанию, «есть ли греческий») — core/reading/store.js; на странице подключён раньше
+  const RS = typeof ReaderStore !== "undefined" ? ReaderStore : require("../core/reading/store.js");
 
   // Ключ формы — так же, как fold() в bookconverter.py: NFC, строчные, ς → σ, ’ → '.
   const fold = value => String(value).normalize("NFC").toLowerCase().replace(/ς/g, "σ").replace(/’/g, "'");
@@ -108,11 +110,7 @@
   // «Свой текст» — из content/ru/library.js (LibText), если он подключён.
   const untitled = () => (typeof LibText !== "undefined" && LibText.own.untitled) || "";
   /** Название по умолчанию — первая непустая строка (до 60 символов). */
-  function titleOf(text) {
-    const first = String(text || "").split("\n").map(line => line.trim()).find(Boolean) || "";
-    const chars = Array.from(first);
-    return (chars.length > 60 ? `${chars.slice(0, 57).join("")}…` : first) || untitled();
-  }
+  const titleOf = text => RS.titleOf(text) || untitled();
 
   /** Данные для GreekReader.start — тот же формат, что у книги (версия 3), плюс сводка в meta. */
   function build(input, dict, title) {
@@ -202,107 +200,10 @@
     return { level: level || "C2", fluent: fluent || "C2", coverage, total, skipped };
   }
 
-  // ───────────── «Мои тексты»: хранилище в браузере пользователя ─────────────
-  // localStorage; вошедшие в игре — ещё и в аккаунте (platform/account.js, library/sync.js). storage — объект
-  // с getItem/setItem/removeItem (в браузере — localStorage, в тестах — подделка). Запись может бросить
-  // исключение (приватный режим, нет места, предел LIMITS — у такой ошибки limit: true) — его ловит страница.
-  // Свои ошибки хранилище бросает с кодом (code: tooLong, tooMany, notBackupJson, notBackup, noGreek) — текст
-  // по коду подставляет страница (LibText.own.errorText).
-  const STORE_KEY = "greek-reader:own-texts:v1";
-  /** Пределы «Моих текстов»: сколько текстов и сколько знаков в одном (глава книги — 30–60 тысяч). */
-  const LIMITS = { texts: 30, chars: 100000 };
-  const fail = (code, extra) => Object.assign(new Error(code), { code }, extra);
-  const tooLong = text => String(text).length > LIMITS.chars;
-  const LEGACY_KEY = "greek-reader:own-text";   // прежняя версия: один текст без названия
-  const BACKUP_APP = "logos-own-texts";
-  const hasGreek = text => /[\u0370-\u03ff\u1f00-\u1fff]/.test(String(text || ""));
+  // «Мои тексты» хранит ReaderStore (core/reading/store.js): ключи, формат, пределы, копия.
+  const hasGreek = RS.hasGreek;
 
-  function Store(storage) {
-    const read = () => {
-      try {
-        const db = JSON.parse(storage.getItem(STORE_KEY) || "null");
-        if (db && db.texts && typeof db.texts === "object") return db;
-      } catch (error) { /* испорчено или недоступно — начинаем с пустого */ }
-      return { version: 1, texts: {} };
-    };
-    const write = db => storage.setItem(STORE_KEY, JSON.stringify(db));
-    const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const clean = item => ({
-      id: String(item.id), title: String(item.title || titleOf(item.text)), text: String(item.text),
-      created: String(item.created || item.updated || new Date().toISOString()),
-      updated: String(item.updated || item.created || new Date().toISOString()),
-      stats: item.stats && typeof item.stats === "object" ? item.stats : null,
-    });
-
-    const api = {
-      list: () => Object.values(read().texts).sort((a, b) => String(b.updated).localeCompare(String(a.updated))),
-      get: id => read().texts[id] || null,
-      /** Сохранить новый (без id) или исправленный текст; stats — сводка разбора для полки. */
-      put({ id, title, text, stats }) {
-        const db = read();
-        const old = id && db.texts[id];
-        if (tooLong(text)) throw fail("tooLong", { limit: true, max: LIMITS.chars });
-        if (!old && Object.keys(db.texts).length >= LIMITS.texts) throw fail("tooMany", { limit: true, max: LIMITS.texts });
-        const now = new Date().toISOString();
-        const item = clean({ id: old ? id : newId(), title: String(title || "").trim() || titleOf(text), text,
-          created: old ? old.created : now, updated: now, stats: stats || null });
-        db.texts[item.id] = item;
-        write(db);
-        return item;
-      },
-      remove(id) {
-        const db = read();
-        const removed = db.texts[id] || null;
-        if (removed) { delete db.texts[id]; write(db); }
-        return removed;
-      },
-      restore(item) {
-        const db = read();
-        db.texts[item.id] = clean(item);
-        write(db);
-      },
-      /** Прежняя версия хранила один текст без названия — переносим его в список (один раз). */
-      migrate() {
-        let legacy = null;
-        try { legacy = storage.getItem(LEGACY_KEY); } catch (error) { return null; }
-        if (!legacy) return null;
-        const item = hasGreek(legacy) ? api.put({ text: legacy }) : null;
-        storage.removeItem(LEGACY_KEY);
-        return item;
-      },
-      /** Копия всех текстов одним файлом JSON. */
-      exportJson: () => JSON.stringify({ app: BACKUP_APP, version: 1, exported: new Date().toISOString(), texts: api.list() }, null, 2),
-      /** Загрузка файла: копия (.json) — добавляет новые тексты и обновляет те, что в копии свежее;
-       *  обычный текст (.txt) — новый текст с названием по имени файла. Возвращает { added, updated, skipped, limited }:
-       *  limited — сколько текстов из копии не взяли из-за пределов (LIMITS). */
-      importFile(name, content) {
-        const out = { added: 0, updated: 0, skipped: 0, limited: 0 };
-        if (/\.json$/i.test(name)) {
-          let parsed;
-          try { parsed = JSON.parse(content); } catch (error) { throw fail("notBackupJson"); }
-          if (!parsed || parsed.app !== BACKUP_APP || !Array.isArray(parsed.texts)) throw fail("notBackup");
-          const db = read();
-          for (const item of parsed.texts) {
-            if (!item || !item.id || !hasGreek(item.text)) { out.skipped += 1; continue; }
-            const have = db.texts[item.id];
-            if (tooLong(item.text) || (!have && Object.keys(db.texts).length >= LIMITS.texts)) { out.limited += 1; continue; }
-            if (!have) { db.texts[item.id] = clean(item); out.added += 1; }
-            else if (String(item.updated) > String(have.updated)) { db.texts[item.id] = clean(item); out.updated += 1; }
-            else out.skipped += 1;
-          }
-          write(db);
-          return out;
-        }
-        if (!hasGreek(content)) throw fail("noGreek", { file: String(name) });
-        api.put({ title: String(name).replace(/\.[^.]+$/, ""), text: content });
-        out.added = 1;
-        return out;
-      },
-    };
-    return api;
-  }
-
-  const api = { build, fold, splitSentences, titleOf, Store, hasGreek, textLevel, levelTop, LEVELS, LIMITS };
+  const api = { build, fold, splitSentences, titleOf, hasGreek, textLevel, levelTop, LEVELS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OwnText = api;
 })(typeof window !== "undefined" ? window : globalThis);

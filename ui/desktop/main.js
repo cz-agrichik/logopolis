@@ -74,7 +74,7 @@
   // другая вкладка записала сохранение — сверяем штампы (событие приходит только в чужие вкладки)
   window.addEventListener('storage', e => {
     if (!e.key || e.key.endsWith(Session.STAMP)) Session.check();
-    if (e.key === READER_DECK_KEY || e.key === READER_LEVEL_KEY) syncReading();   // в соседней вкладке читалки запомнили слово
+    if (e.key === ReaderStore.KEYS.deck || e.key === ReaderStore.KEYS.level) syncReading();   // в соседней вкладке читалки запомнили слово
   });
   // во фоне игра «спит», а при возвращении досчитывает офлайн-прогресс по общим правилам
   document.addEventListener('visibilitychange', () => {

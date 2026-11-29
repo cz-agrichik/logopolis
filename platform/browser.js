@@ -37,6 +37,8 @@ const BrowserIO = {
   load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
   save(key, text) { try { localStorage.setItem(key, text); } catch (e) { /* хранилище недоступно — играем без сохранения */ } },
   remove(key) { try { localStorage.removeItem(key); } catch (e) {} },
+  /** Хранилище как есть (getItem / setItem / removeItem; запись может бросить) — для ReaderStore; null — недоступно. */
+  storage() { try { return localStorage; } catch (e) { return null; } },
   /** Перезагрузка без ?параметров — для новой игры и сброса. */
   restart() { location.replace(location.pathname + '?fresh=' + Date.now()); },
 };

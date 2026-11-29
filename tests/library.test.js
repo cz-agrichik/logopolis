@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 globalThis.LibText = require('../content/ru/library.js');   // как на странице: тексты подключены раньше
 const Own = require('../library/owntext.js');
+const ReaderStore = require('../core/reading/store.js');
+const memStorage = (mem = {}) => ({ mem, getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } });
 const LIB = path.join(__dirname, '..', 'library');
 const readJs = file => { const s = fs.readFileSync(path.join(LIB, file), 'utf8'); return JSON.parse(s.slice(s.indexOf('{'), s.trimEnd().replace(/;$/, '').lastIndexOf('}') + 1)); };
 
@@ -64,7 +66,7 @@ test('мои тексты: хранилище в браузере — сохра
   const mem = {};
   const storage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
   mem['greek-reader:own-text'] = 'Παλιό κείμενο.';
-  const S = Own.Store(storage);
+  const S = ReaderStore(storage).texts;
   assert.strictEqual(S.migrate().title, 'Παλιό κείμενο.');
   assert.ok(!('greek-reader:own-text' in mem) && S.migrate() === null, 'старый ключ перенесён один раз');
   const a = S.put({ title: '', text: 'Πρώτη γραμμή\nκαι άλλη', stats: { known: 3, total: 4, phrases: 0 } });
@@ -77,7 +79,7 @@ test('мои тексты: хранилище в браузере — сохра
   // копия → в чистый браузер; повторная загрузка ничего не дублирует; свежая правка из копии обновляет
   const backup = S.exportJson();
   const mem2 = {};
-  const S2 = Own.Store({ getItem: k => (k in mem2 ? mem2[k] : null), setItem: (k, v) => { mem2[k] = String(v); }, removeItem: k => { delete mem2[k]; } });
+  const S2 = ReaderStore(memStorage(mem2)).texts;
   assert.deepStrictEqual(S2.importFile('copy.json', backup), { added: 2, updated: 0, skipped: 0, limited: 0 });
   assert.deepStrictEqual(S2.importFile('copy.json', backup), { added: 0, updated: 0, skipped: 2, limited: 0 });
   const newer = JSON.parse(backup); newer.texts[0].text = 'Αλλαγμένο'; newer.texts[0].updated = '2999-01-01T00:00:00.000Z';
@@ -88,10 +90,10 @@ test('мои тексты: хранилище в браузере — сохра
   assert.throws(() => S2.importFile('x.json', 'не json'), e => e.code === 'notBackupJson');
   assert.throws(() => S2.importFile('ru.txt', 'по-русски'), e => e.code === 'noGreek' && LibText.own.errorText(e) === 'В файле «ru.txt» нет греческого текста.');
   // пределы: не больше LIMITS.texts текстов, каждый до LIMITS.chars знаков (и при вставке, и при загрузке копии)
-  const big = 'α'.repeat(Own.LIMITS.chars + 1);
+  const big = 'α'.repeat(ReaderStore.LIMITS.chars + 1);
   assert.throws(() => S2.put({ text: big }), e => e.limit && e.code === 'tooLong' && /100 000/.test(LibText.own.errorText(e)));
-  assert.ok(S2.put({ text: 'α'.repeat(Own.LIMITS.chars) }), 'ровно предел — можно');
-  while (S2.list().length < Own.LIMITS.texts) S2.put({ text: 'Κείμενο ' + S2.list().length });
+  assert.ok(S2.put({ text: 'α'.repeat(ReaderStore.LIMITS.chars) }), 'ровно предел — можно');
+  while (S2.list().length < ReaderStore.LIMITS.texts) S2.put({ text: 'Κείμενο ' + S2.list().length });
   assert.throws(() => S2.put({ text: 'Ακόμα ένα' }), e => e.limit && e.code === 'tooMany' && /не больше 30/.test(LibText.own.errorText(e)));
   const one = S2.list()[0]; assert.ok(S2.put({ id: one.id, text: 'Διορθωμένο' }), 'править свой — можно и на пределе');
   const extra = { app: 'logos-own-texts', version: 1, texts: [{ id: 'tx1', title: 'x', text: 'Νέο', created: '2026', updated: '2026' }, { id: 'tx2', title: 'y', text: big, created: '2026', updated: '2026' }] };
@@ -99,6 +101,84 @@ test('мои тексты: хранилище в браузере — сохра
   // хранилище испорчено — начинаем с пустого, а не падаем
   mem2['greek-reader:own-texts:v1'] = '{oops';
   assert.deepStrictEqual(S2.list(), []);
+});
+
+test('хранилище читалки: карточки — формат v2, перенос списка лемм, испорченное и недоступное хранилище', () => {
+  const st = memStorage(), R = ReaderStore(st);
+  assert.strictEqual(R.deck.load(), null, 'карточек нет');
+  assert.deepStrictEqual(R.deck.cards(), {});
+  st.mem['greek-reader:remembered-lemmas:v1'] = JSON.stringify(['ρίχνω', '', 5, 'ματιά']);
+  assert.deepStrictEqual(R.deck.load('2026-01-01'), { legacy: true, cards: {
+    ρίχνω: { key: 'ρίχνω', head: 'ρίχνω', status: 'learning', addedAt: '2026-01-01', needsDetails: true },
+    ματιά: { key: 'ματιά', head: 'ματιά', status: 'learning', addedAt: '2026-01-01', needsDetails: true } } });
+  const cards = { 'form:πίνει|πίνω': { key: 'form:πίνει|πίνω', status: 'learning' } };
+  R.deck.save(cards);
+  assert.strictEqual(st.mem['greek-reader:deck:v2'], JSON.stringify({ version: 2, cards }), 'формат тот же');
+  assert.deepStrictEqual(R.deck.load(), { cards, legacy: false });
+  assert.deepStrictEqual(R.deck.cards(), cards);
+  st.mem['greek-reader:deck:v2'] = '{oops';
+  assert.throws(() => R.deck.load(), SyntaxError, 'читалке надо знать, что карточки не прочитались');
+  assert.deepStrictEqual(R.deck.cards(), {}, 'игре и аккаунту — пусто');
+  // хранилища нет / браузер его не даёт
+  const none = ReaderStore(null);
+  assert.throws(() => none.deck.load(), e => e.code === 'noStorage');
+  assert.throws(() => none.texts.put({ text: 'Κείμενο' }), e => e.code === 'noStorage');
+  assert.deepStrictEqual([none.texts.list(), none.deck.cards(), none.level.get(), none.margin.on(), none.snapshot(), none.raw()], [[], {}, '', true, null, null]);
+  const blocked = ReaderStore({ getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('SecurityError'); }, removeItem() {} });
+  assert.throws(() => blocked.deck.load(), /SecurityError/);
+  assert.deepStrictEqual([blocked.texts.list(), blocked.deck.cards(), blocked.snapshot(), blocked.raw()], [[], {}, null, null]);
+});
+
+test('хранилище читалки: мой уровень, поля, что учится в игре', () => {
+  const st = memStorage(), R = ReaderStore(st);
+  assert.strictEqual(R.level.get(), '');
+  R.level.set('B1');
+  assert.strictEqual(st.mem['greek-reader:my-level'], 'B1');
+  assert.strictEqual(R.level.get(), 'B1');
+  st.mem['greek-reader:my-level'] = 'Z9';
+  assert.strictEqual(R.level.get(), '', 'чужое значение — как не выбран');
+  assert.strictEqual(R.margin.on(), true);
+  R.margin.set(false); assert.strictEqual(st.mem['greek-reader:margin-notes'], 'off'); assert.strictEqual(R.margin.on(), false);
+  R.margin.set(true); assert.strictEqual(st.mem['greek-reader:margin-notes'], 'on');
+  assert.deepStrictEqual(ReaderStore.levelTop('A2–B1'), 2);
+  // обучение игры: прогресс у слова (v2), «новое» — из колод игры, не из «Слов из чтения»; уровень — по включённым встроенным
+  const key = w => w.toLowerCase();
+  assert.deepStrictEqual(R.game(key), { words: new Map(), level: '' }, 'игры нет');
+  st.mem['greekgame.learn.v1'] = JSON.stringify({ v: 2, progress: { νερό: { rev: 1 }, ψωμί: { rev: -1 } }, decks: [
+    { id: 'a1-base', builtin: true, active: true, cards: [{ front: 'Νερό' }, { front: 'Σπίτι' }] },
+    { id: 'b1-base', builtin: true, active: false, cards: [] },
+    { id: 'a2-more', builtin: true, active: true, cards: [] },
+    { id: 'reading', reading: true, active: true, cards: [{ front: 'Ματιά' }] },
+  ] });
+  const g = R.game(key);
+  assert.deepStrictEqual([...g.words].sort(), [['νερό', 'learned'], ['σπίτι', 'new'], ['ψωμί', 'learning']]);
+  assert.strictEqual(g.level, 'A2');
+});
+
+test('хранилище читалки для аккаунта: снимок (оглавление с отпечатками), применение, длинные тексты остаются здесь', () => {
+  const st = memStorage(), R = ReaderStore(st);
+  assert.ok(ReaderStore.isEmpty(R.snapshot()), 'пустая читалка');
+  const t1 = R.texts.put({ title: 'Ένα', text: 'Ένα κείμενο.' });
+  const long = { id: 'tlong', title: 'Μακρύ', text: 'α'.repeat(ReaderStore.SYNC_MAX_CHARS + 1), created: '2026', updated: '2026', stats: null };
+  const db = JSON.parse(st.mem['greek-reader:own-texts:v1']); db.texts.tlong = long; st.mem['greek-reader:own-texts:v1'] = JSON.stringify(db);
+  R.deck.save({ ρίχνω: { key: 'ρίχνω', status: 'learning' } });
+  R.level.set('A2');
+  const snap = R.snapshot();
+  assert.deepStrictEqual(snap, { texts: { [t1.id]: { title: 'Ένα', updated: t1.updated, hash: ReaderStore.hash(JSON.stringify(t1)) } },
+    deck: { ρίχνω: { key: 'ρίχνω', status: 'learning' } }, level: 'A2', margin: '' }, 'длинный текст в аккаунт не идёт');
+  assert.deepStrictEqual(ReaderStore.summary(snap), { texts: 1, cards: 1 });
+  assert.ok(!ReaderStore.isEmpty(snap));
+  assert.deepStrictEqual(Object.keys(R.ownTexts()).sort(), [t1.id, 'tlong'].sort());
+  // из аккаунта: другой текст (скачан), без карточек; длинный здешний остаётся
+  const before = R.raw();
+  const t2 = { id: 't2', title: 'Δύο', text: 'Δύο.', created: '2026', updated: '2026', stats: null };
+  R.apply({ texts: { t2: { title: 'Δύο', updated: '2026', hash: ReaderStore.hash(JSON.stringify(t2)) } }, deck: {}, level: '', margin: 'off' }, { t2 });
+  assert.notStrictEqual(R.raw(), before);
+  assert.deepStrictEqual(Object.keys(R.ownTexts()).sort(), ['t2', 'tlong']);
+  assert.strictEqual(st.mem['greek-reader:deck:v2'], JSON.stringify({ version: 2, cards: {} }));
+  assert.ok(!('greek-reader:my-level' in st.mem), 'пустой уровень — ключ убран');
+  assert.strictEqual(R.margin.on(), false);
+  assert.strictEqual(R.raw().split('\u0001').length, 4);
 });
 
 test('уровень текста по словарю: покрытие 95% (понятно) и 98% (свободно), уровень формы поднимает слово', () => {

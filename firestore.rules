@@ -1,5 +1,6 @@
 // Правила доступа к Firestore проекта logos-cyprus — список игроков (platform/account.js).
-// Куда вставлять: консоль Firebase → Databases & Storage → Firestore Database → вкладка «Rules» → заменить всё этим → Publish.
+// Публикуются сами: push в main, где изменился этот файл, — GitHub Actions (tools/rules/deploy.js, README → «Запуск»).
+// Вручную (если нужно): консоль Firebase → Firestore Database → вкладка «Rules» → заменить всё этим → Publish.
 // Строка — users/<главный id аккаунта>: 'google:<uid в Firebase>' или 'telegram:<номер в Telegram>'.
 // Данные аккаунта — users/<id>/data/<часть>: learn (обучение), library (читалка) — сжатые gzip в gz или JSON строкой в json;
 // свои тексты читалки — users/<id>/texts/<id>, по документу на текст.

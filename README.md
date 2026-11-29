@@ -26,6 +26,13 @@ A2 (~400) и B1 (~360) — выключены, пока игрок их не в�
   и что номеров версий в странице больше нет. `tests/load-core.js` берёт список ядра оттуда же.
 - Опубликовано: **https://grecheskiy.com** — GitHub Pages из этого репозитория (файл `CNAME`), DNS в Cloudflare
   (CNAME `@` и `www` → `cz-agrichik.github.io`, «DNS only»). После пуша сайт обновляется за минуту-две, `index.html` кэшируется до 10 минут.
+- **Правила Firestore публикуются сами:** push в `main`, где изменился `firestore.rules`, — GitHub Actions
+  (`.github/workflows/firestore-rules.yml` → `tools/rules/deploy.js`, Firebase Rules API) проверяет правила и делает их действующими.
+  Ошибка в правилах — ничего не меняется, а запуск в Actions красный (GitHub пришлёт письмо). Вручную — Actions → «Правила Firestore»
+  → Run workflow. Ключ — секрет репозитория `FIREBASE_RULES_KEY`: JSON-ключ сервисного аккаунта с одной ролью Firebase Rules Admin.
+  Как завести (один раз): Google Cloud Console, проект logos-cyprus → IAM & Admin → Service Accounts → Create service account
+  (`rules-deploy`, роль **Firebase Rules Admin**) → аккаунт → Keys → Add key → JSON; GitHub → Settings → Secrets and variables →
+  Actions → New repository secret `FIREBASE_RULES_KEY` = всё содержимое файла; файл ключа — удалить, в репозиторий не класть.
 - Яндекс Метрика (счётчик 114153547, вебвизор) — в `<head>` `index.html`; включается только по `https:`, поэтому запуск с диска и тесты в статистику не попадают.
 
 ---
@@ -75,6 +82,7 @@ tools/       ИНСТРУМЕНТЫ (не часть игры): проверка
 | `core/learning/lesson.js` | `Lesson`: раунд — состав заданий, подготовка (варианты, плитки, пары), проверка, награды (`TASK_REWARDS`). |
 | `core/learning/journal.js` | Журнал по дням, сбросы, экспорт, копия обучения. |
 | `core/learning/learn.js` | `Learn`: состояние обучения и его сохранение — отдельно от города. |
+| `core/reading/store.js` | `ReaderStore(storage)`: хранилище читалки библиотеки — единственный, кто знает её ключи и форматы (`greek-reader:…`): карточки слов, «Мои тексты» и их пределы (`LIMITS`), мой уровень, поля, что учится в игре; снимок для аккаунта (`snapshot` / `apply` / `summary`). `storage` — как localStorage (в игре — `BrowserIO.storage()`); свои ошибки — с кодом, текст — `LibText`. Подключают игра и страницы библиотеки. |
 | **content/ru/** | |
 | `content/ru/lexicon.js` | `Lex`: названия, описания, истории, эмодзи ресурсов, зданий (по обликам), знаний (с путями), обрядов, эпох, заданий, темпа; реплики коз. |
 | `content/ru/messages.js` | `Msg`: тексты по кодам ядра — причины «нельзя», летопись, итоги обрядов, требования эпохи, ошибки; `plural`, `fmtDur`. |
@@ -86,7 +94,7 @@ tools/       ИНСТРУМЕНТЫ (не часть игры): проверка
 | **platform/** | |
 | `platform/browser.js` | `BrowserIO` (localStorage, перезапуск, sessionStorage) и `Speech` (озвучка). |
 | `platform/account.js` | `Account`: вход — гость этого браузера (свой номер `b-…`), Google (Firebase Authentication) или Telegram («Log In With Telegram», OpenID Connect). Имя в игре — и без входа (`setName`). Вошедшие — в списке игроков (Firestore, `users/<главный id>`: `google:<uid>` / `telegram:<номер>`); при входе браузер сверяется с аккаунтом (`link`, `decide`, `choose`), дальше главный — один браузер (`claim`, `push`, `watch`, `adopt`). Хранится отдельно (`greekgame.account.v1`), «Стереть всё» стирает и его (`Session.extraKeys`). Библиотеки входа грузятся только по нажатию «Войти». |
-| `firestore.rules` | Правила доступа к Firestore: список игроков (`users/<главный id>`) и данные аккаунта (`users/<id>/data/learn`); только разрешённые поля, удалять нельзя; вставляются в консоли Firebase. |
+| `firestore.rules` | Правила доступа к Firestore: список игроков (`users/<главный id>`), данные аккаунта (`users/<id>/data/<часть>`) и свои тексты читалки (`users/<id>/texts/<id>`); только разрешённые поля, удалять строки нельзя. Публикуются сами при push (`tools/rules/deploy.js`, раздел «Запуск»). |
 | `platform/account-config.js` | `ACCOUNT_CONFIG`: ключи Firebase для сайта и Client ID бота Telegram (не секреты); `null` — способ входа не настроен. |
 | **ui/common/** | |
 | `ui/common/catalog.js` | `Cat`: числа из ядра + тексты из словаря — то, что рисует интерфейс (`Cat.bld.house.name`, `Cat.form(type)`). |
@@ -186,7 +194,8 @@ tools/       ИНСТРУМЕНТЫ (не часть игры): проверка
 
 - `node --test tests/core.test.js tests/boundary.test.js tests/library.test.js` (или `npm test`) — ядро без браузера: экономика, обучение,
   сохранения и перенос старого сохранения; плюс проверка, что ядро не знает о странице и текстах; библиотека — разбор своего
-  текста (`library/owntext.js`), каталог и словарь сайта. Конвертер книг — `npm run test:library` (Python, без Stanza и без модели).
+  текста (`library/owntext.js`), каталог и словарь сайта; публикация правил Firestore (`tests/rules.test.js`, на подделке Google API).
+  Конвертер книг — `npm run test:library` (Python, без Stanza и без модели).
 - `node tests/golden.js <папка>` — «золотой эталон»: детерминированный прогон в браузере (Playwright: `npm i`),
   снимки всех экранов, тексты, состояние после сценария. `python3 tests/compare.py <эталон> <результат>` сравнивает два прогона.
   Так рефакторинг проверяется на «ничего не изменилось» — снимки и тексты совпадают.
@@ -891,16 +900,16 @@ tools/       ИНСТРУМЕНТЫ (не часть игры): проверка
       `size` (длина JSON), `browserId`, `updatedAt`. Предел документа Firestore — 1 МиБ (`Account.MAX_DOC`); дорастём — делить на
       несколько документов. Перенумеровать слова не стали: ключи-слова — ~15% снимка (~48 из ~330 КБ), а gzip их и так ужимает;
       номера пришлось бы держать неизменными при каждой правке колод и всё равно хранить строками слова своих колод.
-    - `data/library` — **читалка** (`Account.libLocal`): карточки слов читалки (`greek-reader:deck:v2`), уровень, поля и **оглавление**
+    - `data/library` — **читалка** (`ReaderStore.snapshot`): карточки слов читалки (`greek-reader:deck:v2`), уровень, поля и **оглавление**
       своих текстов — `{ id: { title, updated, hash } }`; сами тексты (`greek-reader:own-texts:v1`) — `users/<id>/texts/<id>`, по документу
       на текст (сжатый JSON текста, `hash` — отпечаток FNV того же JSON): тексты большие и меняются по одному, так что поправили карточку —
       тексты не пишутся, поправили один текст — пишется только он, удалили в читалке — удаляется и в аккаунте (`Account.plan`).
       Скачиваются только тексты, которых здесь нет или которые другие, одной транзакцией и со сверкой отпечатков (`Account.fetchTexts`):
       в аккаунте уже другое — ничего не заменяем, сверим заново. Перед заменой всё скачивается, потом пишется разом
       (`Account.replaceParts`: у части есть `prepare`) — обрыв связи не оставит «половину». Текст длиннее 300 000 знаков
-      (`LIB_MAX_CHARS`) живёт только в браузере.
-    - **Пределы «Моих текстов»** (`OwnText.LIMITS` в `library/owntext.js`): до 30 текстов, каждый до 100 000 знаков (глава книги —
-      30–60 тысяч). Вставить больше читалка не даст (ошибка с `limit: true` и понятным текстом), из копии лишнее не возьмёт
+      (`ReaderStore.SYNC_MAX_CHARS`) живёт только в браузере.
+    - **Пределы «Моих текстов»** (`ReaderStore.LIMITS` в `core/reading/store.js`): до 30 текстов, каждый до 100 000 знаков (глава книги —
+      30–60 тысяч). Вставить больше читалка не даст (ошибка с `limit: true` и кодом, текст — `LibText.own.errorText`), из копии лишнее не возьмёт
       (`limited` в ответе `importFile`). Правила Firestore держат документ текста до 600 КБ.
     - Свои колоды и «Слова из чтения» — часть обучения (`data/learn`), их отдельно синхронизировать не нужно.
     - **Страница читалки** (`library/index.html`, `read.html`) — отдельная, на ней тоже работает `Account` (`library/sync.js`): вошли
@@ -952,7 +961,7 @@ tools/       ИНСТРУМЕНТЫ (не часть игры): проверка
     входит в Firebase анонимно (Authentication → Sign-in method → Anonymous должен быть включён).
     Права — `firestore.rules` (только разрешённые поля, `accountId` совпадает с ключом, у Telegram `tgId` — с номером в ключе; удалить
     нельзя; тест сверяет поля записи со списком в правилах). Как включали: консоль → Databases & Storage → Firestore Database → Create database (production mode)
-    → вкладка Rules → вставить `firestore.rules` → Publish. Смотреть: Firestore Database → Data → `users`.
+    → вкладка Rules → вставить `firestore.rules` → Publish; теперь правила публикуются сами при push (раздел «Запуск»). Смотреть: Firestore Database → Data → `users`.
   - Instagram не подключить: Meta закрыла вход через Instagram для сторонних сайтов (Basic Display API — с декабря 2024).
 - **Обучение «Первые шаги»** (`ui/desktop/tutorial.js`, шаги и награды — `core/city/tutorial.js`, тексты — `Lex.tutorial`).
   Шаги по порядку: собрать руками по ресурсу с каждого вида клеток (лес, холмы, равнина) →

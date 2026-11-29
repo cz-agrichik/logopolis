@@ -18,7 +18,7 @@ function loadAccount({ config = {}, protocol = 'https:', learn = false } = {}) {
   // learn — с ядром обучения (встроенные колоды из content/ru/words.js), как в игре
   const core = learn ? [...require('./load-core').CORE_FILES.filter(f => f.startsWith('core/util') || f.startsWith('core/defs') || f.startsWith('core/learning/')), 'content/ru/words.js'] : [];
   if (learn) core.unshift(core.pop());   // слова — раньше ядра
-  for (const f of [...core, 'platform/account-config.js', 'platform/account.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  for (const f of [...core, 'core/reading/store.js', 'platform/account-config.js', 'platform/account.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   vm.runInContext(`Object.assign(ACCOUNT_CONFIG, ${JSON.stringify(config)}); this.Account = Account;`, ctx);
   return { A: ctx.Account, store, ctx };
 }
@@ -518,7 +518,7 @@ test('читалка в аккаунте: при входе с разными т
   const r = await two.A.signIn('google');
   assert.equal(r.result, 'ask');
   assert.deepEqual(plain(two.A.losses(r.choice.local, r.choice.remote)), ['library']);
-  assert.deepEqual(plain(two.A.librarySummary(r.choice.remote.library)), { texts: 1, cards: 0 });
+  assert.deepEqual(plain(vm.runInContext('ReaderStore', two.ctx).summary(r.choice.remote.library)), { texts: 1, cards: 0 });
   // пока игрок думал, в аккаунте текст поменяли — скачанное не сходится с оглавлением: не заменяем, выбор ждёт
   const doc = db.docs['users/google:g-1/texts/t1'];
   db.docs['users/google:g-1/texts/t1'] = { ...doc, gz: { toUint8Array: () => require('zlib').gzipSync(JSON.stringify(textItem('t1', 'Αλλαγμένο.'))) } };

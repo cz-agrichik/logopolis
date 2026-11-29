@@ -201,7 +201,7 @@ const AccountUI = {
   },
   /** Читалка одной строкой: «3 своих текста · 120 карточек слов». */
   libraryText(v) {
-    const n = Account.librarySummary(v), bits = [];
+    const n = ReaderStore.summary(v), bits = [];
     if (n.texts) bits.push(`${n.texts} ${plural(n.texts, 'свой текст', 'своих текста', 'своих текстов')}`);
     if (n.cards) bits.push(`${n.cards} ${plural(n.cards, 'карточка', 'карточки', 'карточек')} слов`);
     return bits.join(' · ') || 'пусто';
