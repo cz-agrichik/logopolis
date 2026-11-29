@@ -20,6 +20,17 @@ test('город: поля дают зерно, жители растут', () =
   assert.notEqual(G.state.res.food, food0);
 });
 
+test('город без прогресса (для входа в аккаунт): только начатый — да; эпоха, знание, Логос, постройка, уровень — уже нет', () => {
+  const G = fresh().get('Game');
+  const s = () => JSON.parse(JSON.stringify(G.newState()));
+  assert.ok(G.isNewCity(G.state) && G.isNewCity(s()) && G.isNewCity(null));
+  for (const f of [x => { x.epoch = 1; }, x => { x.techs.push('granary'); }, x => { x.logos = 5; }, x => { x.logosEarned = 1; },
+    x => { x.buildings.push({ id: 9, type: 'field', level: 1, x: 1, y: 1 }); }, x => { x.buildings[0].level = 2; }, x => { x.stash.push('sp_lemba'); }]) {
+    const x = s(); f(x); assert.ok(!G.isNewCity(x));
+  }
+  const x = s(); x.res.food = 500; assert.ok(G.isNewCity(x), 'собранные руками ресурсы — не прогресс');
+});
+
 test('обряды: благословения на один ресурс складываются (×2 и ×2 = ×3)', () => {
   const G = fresh().get('Game');
   const field = G.state.buildings.find(b => b.type === 'field') || (G.state.buildings.push({ id: 900, type: 'field', level: 1, x: 0, y: 0 }), G.state.buildings.at(-1));

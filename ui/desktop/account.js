@@ -22,8 +22,8 @@ const AccountUI = {
     Account.onBusy = on => { if (on) this.showSyncing(); };   // сверка при входе: ждём (следующий экран сменит это окно)
     Account.onChange = () => this.renderBtn();
     this.startSync = Account.signedIn() ? Account.sync().then(r => { this.startSyncDone = true; this.synced(r, 'start'); }) : null;
-    // обучение уходит в аккаунт раз в несколько секунд; вкладку прячут или закрывают, появилась сеть — дописать сразу
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { Account.libraryCheck(); Account.flush(); } });
+    // город и обучение уходят в аккаунт раз в PUSH_EVERY; вкладку прячут — дописать сразу (main.js: после сохранения игры),
+    // закрывают или появилась сеть — тоже
     // читалка пишет свои тексты и карточки сама (и на своей странице, и в соседней вкладке) — смотрим раз в 5 секунд
     setInterval(() => Account.libraryCheck(), 5000);
     window.addEventListener('storage', () => Account.libraryCheck());
@@ -62,8 +62,8 @@ const AccountUI = {
     const s = Account.state, on = Account.signedIn();
     const b = $('#accountBtn');
     b.classList.toggle('on', on);
-    b.classList.toggle('pending', on && !!s.profilePending);   // жёлтая точка: есть изменения, ещё не записанные в аккаунт
-    b.title = on ? `Вход: ${this.NAMES[s.provider]} — ${s.name || s.username || s.email}.${s.profilePending ? ' Есть изменения, ещё не записанные в аккаунт.' : ''} Нажмите, чтобы посмотреть или выйти`
+    b.classList.toggle('pending', on && Account.unsent());   // жёлтая точка: изменения не удалось записать в аккаунт (нет связи)
+    b.title = on ? `Вход: ${this.NAMES[s.provider]} — ${s.name || s.username || s.email}.${Account.unsent() ? ' Есть изменения, ещё не записанные в аккаунт.' : ''} Нажмите, чтобы посмотреть или выйти`
       : `Вход и прогресс: ${s.name ? s.name + ', в' : 'с'}ейчас вы играете без входа — всё хранится в этом браузере`;
     const rail = $('#rail [data-open="account"] span');
     if (rail) rail.textContent = on ? 'Профиль' : 'Вход';
@@ -93,11 +93,11 @@ const AccountUI = {
   },
   /** Где кнопка входа на потом. */
   whereLater() { return 'кнопка 👤 вверху справа'; },
-  /** Что даёт вход и что значит «без входа» — честно: слова уже в аккаунте, город — пока нет. */
+  /** Что даёт вход и что значит «без входа». */
   whyHtml() {
     return `<div class="acc-two">
-      <div><b>👤 Со входом</b> Выученные слова, колоды, настройки учёбы и тексты в читалке хранятся в аккаунте и едут за вами
-        на телефон и другой компьютер. Город пока остаётся в этом браузере — его перенос в работе.</div>
+      <div><b>👤 Со входом</b> Город, выученные слова, колоды, настройки учёбы и тексты в читалке хранятся в аккаунте и едут за вами
+        на телефон и другой компьютер.</div>
       <div><b>💾 Без входа</b> Всё хранится только <b>в этом браузере</b> на этом устройстве. В другом браузере или на телефоне начнёте
         с нуля, а очистка данных сайта сотрёт прогресс.</div></div>
       <p class="dim">Передумаете — войти можно в любой момент: ${this.whereLater()}. Что и где хранится —
@@ -130,8 +130,8 @@ const AccountUI = {
     const who = `<div class="acc-who">${on && s.photo ? `<img src="${esc(s.photo)}" alt="" referrerpolicy="no-referrer">` : '<span class="acc-av">👤</span>'}
         <div class="acc-who-t">${nameRow}<small>${via}</small></div></div>`;
     UI.showModal(`<div class="acc-modal"><div class="dim">Прогресс</div><h2>${on ? 'Вы вошли' : 'Вход'}</h2>
-      ${on ? `${who}<p>Учёба — слова, колоды, настройки — хранится в аккаунте${s.profilePending ? ' (последние изменения запишем, как только будет связь)' : ''}:
-        войдите на другом устройстве — и продолжите с того же места. Город пока остаётся в этом браузере.</p>
+      ${on ? `${who}<p>Город и учёба — слова, колоды, настройки — хранятся в аккаунте${Account.unsent() ? ' (последние изменения запишем, как только будет связь)' : ''}:
+        войдите на другом устройстве — и продолжите с того же места.</p>
         <div class="em-actions"><button class="btn ghost small" data-action="auth-out">Выйти</button><button class="btn gold" data-action="close">Готово</button></div>`
       : `${who}<p><b>Сейчас вы играете без входа</b> — прогресс хранится только в этом браузере.</p>${this.whyHtml()}${this.buttonsHtml('panel')}
         <div class="em-actions"><button class="btn ghost small" data-action="close">Пока без входа</button></div>`}
@@ -144,7 +144,7 @@ const AccountUI = {
     if (Account.signedIn()) return '';
     Account.markAsked('AfterTutorial');
     return `<div class="acc-offer"><b>💾 Сохраните прогресс.</b> Сейчас вы играете без входа: город и слова хранятся только в этом браузере.
-      Войдите — выученные слова будут храниться в аккаунте и поедут за вами на другие устройства.${this.buttonsHtml('finish')}
+      Войдите — город и выученные слова будут храниться в аккаунте и поедут за вами на другие устройства.${this.buttonsHtml('finish')}
       <div class="dim">Можно и дальше без входа — войти можно в любой момент: ${this.whereLater()}.</div></div>`;
   },
 
@@ -189,7 +189,7 @@ const AccountUI = {
   },
 
   // ---------- «Что оставить?» — в браузере и в аккаунте разное ----------
-  // 🚨 Только при входе. Здесь одна версия затирается навсегда (имя, учёба; потом город). Поэтому: под каждой кнопкой красным —
+  // 🚨 Только при входе. Здесь одна версия затирается навсегда (имя, город, учёба, читалка). Поэтому: под каждой кнопкой красным —
   // что пропадёт; второй экран «Точно заменить?» с тем же списком; кнопка «Да, заменить» оживает через 3 секунды.
   // Без второго экрана Account.choose ничего не заменит (confirmed).
   /** Учёба одной строкой: «выучено 120 слов · в работе 35 · своих колод 2». */
@@ -206,17 +206,25 @@ const AccountUI = {
     if (n.cards) bits.push(`${n.cards} ${plural(n.cards, 'карточка', 'карточки', 'карточек')} слов`);
     return bits.join(' · ') || 'пусто';
   },
-  /** Как показать версию (части Account.parts): имя, учёба, читалка; город добавится сюда же. */
+  /** Город одной строкой: «Царства-города · 45 зданий · 120 жителей · λ 1 200». */
+  cityText(c) {
+    const E = Cat.epochs[c.epoch] || Cat.epochs[0], n = (c.buildings || []).length, pop = Math.floor(c.pop || 0);
+    return `${E.name} · ${n} ${plural(n, 'здание', 'здания', 'зданий')} · ${fmt(pop)} ${plural(pop, 'житель', 'жителя', 'жителей')} · λ ${fmt(Math.floor(c.logos || 0))}`;
+  },
+  /** Как показать версию (части Account.parts): имя, город, учёба, читалка. */
   partsHtml(v) {
-    const L = v.learn, n = L ? Learn.summary(L) : null;
+    const L = v.learn, n = L ? Learn.summary(L) : null, C = v.city;
     const learn = L == null ? '—' : Learn.isEmptySnap(L) ? 'ещё не начинали' : esc(this.learnText(L));
+    const city = C == null ? '—' : Game.isNewCity(C) ? 'только начат' : esc(this.cityText(C));
     return `<div class="acc-ver-l">Имя в игре: <b>${v.name ? esc(v.name) : '—'}</b></div>
+      <div class="acc-ver-l">Город: <b>${city}</b></div>${C && C.lastSave ? `<small>${this.when(C.lastSave, 'сохранён')}</small>` : ''}
       <div class="acc-ver-l">Учёба: <b>${learn}</b></div>${n && n.last ? `<small>${this.when(n.last, 'последнее занятие')}</small>` : ''}
       <div class="acc-ver-l">Читалка: <b>${v.library == null ? '—' : esc(this.libraryText(v.library))}</b></div>`;
   },
   /** Что пропадёт у victim, если взять winner (Account.losses), списком. */
   lossList(victim, winner) {
     const items = Account.losses(victim, winner).map(k => k === 'name' ? `имя в игре «${esc(victim.name)}»`
+      : k === 'city' ? `город: ${esc(this.cityText(victim.city))}`
       : k === 'learn' ? `учёба: ${esc(this.learnText(victim.learn))}`
       : k === 'library' ? `читалка: ${esc(this.libraryText(victim.library))}` : esc(k));
     return items.length ? `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>` : '<ul><li>ничего</li></ul>';
@@ -328,6 +336,7 @@ const AccountUI = {
   // ---------- «Этот браузер устарел» — под аккаунтом играют в другом браузере ----------
   /** Под аккаунтом вошли в другом браузере: этот устарел. Без выбора — только загрузить версию из аккаунта. */
   showStale() {
+    Game.paused = true;   // город здесь устарел — не крутим (main.js не снимает паузу, пока Account.stale)
     UI.lockWith(`<div class="epoch-modal"><h2>🔄 Этот браузер устарел</h2>
       <p>Под вашим аккаунтом зашли в игру в другом браузере или на другом устройстве. Главная версия — в аккаунте,
         а здесь — устаревшая.</p>

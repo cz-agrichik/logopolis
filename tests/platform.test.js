@@ -7,18 +7,20 @@ const path = require('path');
 const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 
-function loadAccount({ config = {}, protocol = 'https:', learn = false } = {}) {
+function loadAccount({ config = {}, protocol = 'https:', learn = false, city = false } = {}) {
   const store = {};
   const ctx = {
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
-    location: { protocol }, navigator: { onLine: true }, Session: { extraKeys: [] },
+    location: { protocol }, navigator: { onLine: true }, ...(city ? {} : { Session: { extraKeys: [] } }),
     atob: s => Buffer.from(s, 'base64').toString('binary'), TextDecoder, TextEncoder, Blob, Response, CompressionStream, DecompressionStream, crypto: require('crypto').webcrypto, performance, Uint8Array, JSON, Date, Math, String, Number, Promise,
   };
   vm.createContext(ctx);
   // learn — с ядром обучения (встроенные колоды из content/ru/words.js), как в игре
-  const core = learn ? [...require('./load-core').CORE_FILES.filter(f => f.startsWith('core/util') || f.startsWith('core/defs') || f.startsWith('core/learning/')), 'content/ru/words.js'] : [];
-  if (learn) core.unshift(core.pop());   // слова — раньше ядра
-  for (const f of [...core, 'core/reading/store.js', 'platform/account-config.js', 'platform/account.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  // city — всё ядро (город, обучение, сеанс), как в игре
+  const core = city ? ['content/ru/words.js', ...require('./load-core').CORE_FILES]
+    : learn ? [...require('./load-core').CORE_FILES.filter(f => f.startsWith('core/util') || f.startsWith('core/defs') || f.startsWith('core/learning/')), 'content/ru/words.js'] : [];
+  if (learn && !city) core.unshift(core.pop());   // слова — раньше ядра
+  for (const f of [...new Set([...core, 'core/reading/store.js']), 'platform/account-config.js', 'platform/account.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   vm.runInContext(`Object.assign(ACCOUNT_CONFIG, ${JSON.stringify(config)}); this.Account = Account;`, ctx);
   return { A: ctx.Account, store, ctx };
 }
@@ -111,8 +113,8 @@ function fakeFirebase(db = fakeDb(), anonPrefix = 'anon-') {
   return { fb, db, docs: db.docs, writes: db.writes, auth, TS, setOnline: v => { db.online = v; } };
 }
 /** Браузер с игрой: свой localStorage и вход, база — общая (передать db второго браузера, чтобы играть под тем же аккаунтом). */
-function loadWithFirebase(store0, db, anonPrefix, learn = false) {
-  const r = loadAccount({ config: { firebase: { apiKey: 'x', projectId: 'p' }, telegram: { clientId: 123 } }, learn });
+function loadWithFirebase(store0, db, anonPrefix, learn = false, city = false) {
+  const r = loadAccount({ config: { firebase: { apiKey: 'x', projectId: 'p' }, telegram: { clientId: 123 } }, learn, city });
   if (store0) Object.assign(r.store, store0);
   const F = fakeFirebase(db, anonPrefix);
   Object.assign(r.ctx, { window: r.ctx, firebase: F.fb, console: { warn() {} }, setTimeout });
@@ -551,4 +553,116 @@ test('читалка в аккаунте: страница читалки (бе�
   fresh.store['greekgame.account.v1'] = JSON.stringify({ id: 'b-x', provider: 'google', uid: 'g-1', fbUid: 'g-1', accountId: 'google:g-1', name: 'A', providerName: 'A' });
   fresh.A.load();
   assert.equal((await fresh.A.sync({ noLink: true })).result, 'pending');
+});
+
+// ---------- город в аккаунте ----------
+/** Браузер с игрой целиком: город и обучение сохраняются в localStorage этого браузера через Session и Account.wrapIO (как в main.js). */
+function browserWithCity(db, anonPrefix) {
+  const r = loadWithFirebase(null, db, anonPrefix, true, true);
+  r.run = code => vm.runInContext(code, r.ctx);
+  r.run(`Game.genMap(); Session.start(Account.wrapIO({ load: k => localStorage.getItem(k), save: (k, v) => localStorage.setItem(k, v),
+    remove: k => localStorage.removeItem(k), restart() {} })); Session.saveAll();`);
+  r.A.load();
+  r.A.PUSH_EVERY = 10;
+  /** Поиграть: эпоха, знание, ресурсы, лишний дом — и сохранить (как раз в 5 секунд в игре). */
+  r.play = (food = 5000) => r.run(`(() => { const s = Game.state; s.res.food = ${food}; if (!s.techs.includes('granary')) s.techs.push('granary');
+    s.logos = 40; s.logosEarned = 60; s.timers.raid = 321; s.buffs.harvest = 200;
+    const t = Game.map.find(t => !Game.buildingAt(t.x, t.y) && Game.canPlaceOn('field', t)); s.buildings.push({ id: s.nextId++, type: 'field', level: 3, x: t.x, y: t.y });
+    Game.save(); })()`);
+  r.city = () => r.store['greekgame.city.v1'];
+  return r;
+}
+const cityDoc = (db, id) => {
+  const d = db.docs[`users/${id}/data/city`];
+  return d && (d.gz ? require('zlib').gunzipSync(Buffer.from(d.gz.toUint8Array())).toString() : d.json);
+};
+
+test('город в аккаунте: вход — город уходит в data/city как есть (со временем сохранения); второй браузер с новым городом берёт его без вопросов', async () => {
+  const db = fakeDb();
+  const one = browserWithCity(db), two = browserWithCity(db);
+  assert.ok(one.run('Game.isNewCity(Game.state)') && one.A.parts.city.empty(one.A.parts.city.get()), 'только начатый город — терять нечего');
+  one.play();
+  assert.ok(!one.A.parts.city.empty(one.A.parts.city.get()));
+  assert.equal((await one.A.signIn('google')).result, 'push');
+  assert.equal(cityDoc(db, 'google:g-1'), one.city(), 'в аккаунте — то же сохранение, байт в байт (и lastSave тот же)');
+  assert.ok(db.docs['users/google:g-1/data/city'].gz, 'сжато');
+  for (const w of db.writes.filter(w => w.path.endsWith('/data/city'))) assert.deepEqual(Object.keys(w.data).sort(), ['browserId', 'gz', 'size', 'updatedAt']);
+
+  // второй браузер: город только начат — берём из аккаунта без вопросов; страница перезагрузится, старый город больше не пишется
+  const was = two.city();
+  assert.equal((await two.A.signIn('google')).result, 'pull');
+  assert.equal(two.city(), cityDoc(db, 'google:g-1'), 'город лёг как есть');
+  assert.equal(two.A.reloadNeeded, true);
+  assert.ok(two.run('Game.resetting && Game.paused'), 'старый город не крутим и не сохраняем');
+  two.run('Session.saveAll()');
+  assert.equal(two.city(), cityDoc(db, 'google:g-1'), 'закрытие страницы старым городом его не затрёт');
+  assert.notEqual(was, two.city());
+  assert.equal(one.A.stale, true, 'первый устарел');
+  // после перезагрузки — тот же город, а сколько прошло, игра досчитает сама (catchUp от lastSave из аккаунта)
+  const three = loadWithFirebase({ ...two.store }, db, undefined, true, true);
+  three.run = code => vm.runInContext(code, three.ctx);
+  three.run(`Game.genMap(); Session.start({ load: k => localStorage.getItem(k), save: (k, v) => localStorage.setItem(k, v), remove: k => localStorage.removeItem(k), restart() {} });`);
+  assert.equal(three.run('Game.state.lastSave'), JSON.parse(cityDoc(db, 'google:g-1')).lastSave);
+  assert.deepEqual(plain(three.run('[Game.state.res.food, Game.state.timers.raid, Game.state.buffs.harvest, Game.state.techs.includes("granary")]')), [5000, 321, 200, true]);
+});
+
+test('город в аккаунте: и там и тут прогресс — спросить, город — в списке потерь; главный пишет город сам, устаревший — нет', async () => {
+  const db = fakeDb();
+  const one = browserWithCity(db), two = browserWithCity(db);
+  one.play(5000);
+  await one.A.signIn('google');
+  two.play(7000);
+  const r = await two.A.signIn('google');
+  assert.equal(r.result, 'ask');
+  assert.deepEqual(plain(two.A.losses(r.choice.local, r.choice.remote)), ['city']);
+  assert.deepEqual(plain(two.A.losses(r.choice.remote, r.choice.local)), ['city']);
+  assert.equal(r.choice.remote.city.res.food, 5000);
+  assert.equal((await two.A.choose(null)).cancelled, true, 'не входить — ничего не меняем');
+  assert.equal(JSON.parse(two.city()).res.food, 7000);
+
+  // главный: город сохранился — через PUSH_EVERY уходит в аккаунт
+  one.run('Game.state.res.food = 6000; Game.save();');
+  assert.equal(one.A.state.profilePending, true);
+  assert.equal(one.A.unsent(), false, 'ещё не записано — это не «не записалось»: жёлтой точки нет');
+  await tick(40);
+  assert.equal(JSON.parse(cityDoc(db, 'google:g-1')).res.food, 6000);
+  assert.equal(one.A.state.profilePending, undefined);
+  // без связи запись не прошла — вот тогда жёлтая точка
+  one.F.setOnline(false);
+  one.run('Game.state.res.food = 6100; Game.save();');
+  await one.A.flush();
+  assert.equal(one.A.unsent(), true);
+  one.F.setOnline(true);
+  await one.A.flush();
+  assert.equal(one.A.unsent(), false);
+  assert.equal(JSON.parse(cityDoc(db, 'google:g-1')).res.food, 6100);
+
+  // в третьем браузере взяли из аккаунта — первый устарел и город в аккаунт больше не пишет
+  const three = browserWithCity(db);
+  assert.equal((await three.A.signIn('google')).result, 'pull');
+  assert.equal(one.A.stale, true);
+  const n = db.writes.length;
+  one.run('Game.state.res.food = 1; Game.save();');
+  await tick(40); await one.A.flush();
+  assert.equal(db.writes.length, n, 'устаревший ничего не пишет');
+  assert.equal(JSON.parse(cityDoc(db, 'google:g-1')).res.food, 6100);
+  // «Загрузить из аккаунта» — город из аккаунта, этот браузер снова главный
+  assert.ok((await one.A.adopt()).ok);
+  assert.equal(JSON.parse(one.city()).res.food, 6100);
+  assert.equal(db.docs['users/google:g-1'].browserId, one.A.state.id);
+});
+
+test('город в аккаунте: страница читалки (без города) города в аккаунте не трогает', async () => {
+  const db = fakeDb();
+  const one = browserWithCity(db);
+  one.play();
+  await one.A.signIn('google');
+  const city = cityDoc(db, 'google:g-1');
+  const lib = loadWithFirebase({ ...one.store }, db);   // та же память браузера, но без игры (как library/)
+  await lib.F.auth.signInWithPopup();
+  lib.A.load();
+  assert.equal(lib.A.parts.city.get(), null);
+  putCards(lib, ['ρίχνω']);
+  assert.equal((await lib.A.sync({ noLink: true })).result, 'ok');
+  assert.equal(cityDoc(db, 'google:g-1'), city);
 });

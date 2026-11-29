@@ -10,8 +10,8 @@
 //
 //  Браузер и аккаунт. Главная версия — в аккаунте; пишет в неё один браузер — тот, где вошли последним («главный»,
 //  его номер — browserId в строке аккаунта). Остальные браузеры этого аккаунта заведомо устарели.
-//  • Вход (link) — единственное место, где браузер и аккаунт сравниваются: то, что переносится (parts — сейчас имя, потом город
-//    и учёба), берётся ЦЕЛИКОМ с одной стороны. В аккаунте пусто — пишем туда браузер; в браузере пусто — берём аккаунт;
+//  • Вход (link) — единственное место, где браузер и аккаунт сравниваются: то, что переносится (parts — имя, город, учёба,
+//    читалка), берётся ЦЕЛИКОМ с одной стороны. В аккаунте пусто — пишем туда браузер; в браузере пусто — берём аккаунт;
 //    одинаково — ничего; разное — спрашиваем игрока, какую версию оставить (choose). После этого браузер — главный (claim).
 //  • Главный пишет свои изменения в аккаунт (push), пока он главный. Больше никаких сравнений.
 //  • Вошли в другом браузере — главный теперь тот, а этот устарел (stale): узнаём при запуске, при записи и сразу, пока игра
@@ -23,14 +23,19 @@
 //  'unconfirmedOverwrite'. Вход не запоминается, пока игрок не выбрал (held — только в памяти); отказаться можно без потерь.
 //
 //  Что лежит в аккаунте (Firestore): users/<accountId> — строка в списке игроков (кто, имя, главный браузер, даты);
+//  users/<accountId>/data/city — город: сохранение города как есть (core/city/state.js — постройки, ресурсы, знания, Логос,
+//  благословения и сроки событий, летопись; со временем сохранения — другое устройство досчитает, сколько прошло);
 //  users/<accountId>/data/learn — обучение (core/learning/learn.js, snapshot: прогресс по словам, свои колоды, настройки, журнал;
 //  без слов встроенных колод — они есть в игре); users/<accountId>/data/library — читалка: карточки слов, уровень, поля,
 //  оглавление своих текстов (название, дата, отпечаток); сами тексты — users/<accountId>/texts/<id>, по документу на текст
-//  (пишутся и читаются только те, что поменялись). Дальше по той же схеме: data/city — город.
+//  (пишутся и читаются только те, что поменялись).
 //  Читалка — отдельная страница: там тоже работает Account (library/sync.js) — пишет в аккаунт и замечает «устарел».
-//  Главный браузер пишет обучение не чаще раза в PUSH_EVERY (и сразу, когда вкладку прячут) — только если оно поменялось.
-//  Обучение в аккаунте сжато (gzip, поле gz): ~50 КБ на все 2700 слов вместо ~330 КБ.
-//  Каждый обмен с аккаунтом — транзакция Firestore: прочитали строку и обучение — одну и ту же версию; записали — значит, сервер
+//  Главный браузер пишет город и обучение не чаще раза в PUSH_EVERY (и сразу, когда вкладку прячут) — только то, что поменялось.
+//  Город сохраняется раз в 5 секунд, пока идёт игра, — значит, пока играют, запись в аккаунт идёт раз в PUSH_EVERY.
+//  Устаревший браузер город не крутит (интерфейс ставит игру на паузу); город из аккаунта ложится в хранилище как есть,
+//  и страница перезагружается (applyCity).
+//  Город и обучение в аккаунте сжаты (gzip, поле gz): обучение — ~50 КБ на все 2700 слов вместо ~330 КБ.
+//  Каждый обмен с аккаунтом — транзакция Firestore: прочитали строку, город и обучение — одну и ту же версию; записали — значит, сервер
 //  принял (без сети запись не «висит» в очереди, а падает — и изменения ждут, profilePending). Пока идёт сверка при входе,
 //  интерфейс ждёт (onBusy); при запуске раунд карточек ждёт первой сверки (AccountUI.waitBeforeStudy).
 //
@@ -84,6 +89,8 @@ const Account = {
     this.state = s;
     this.held = null; this.stale = false; this.unwatch = null; this.reloadNeeded = false; this.sent = null;
     this.lastLearnText = typeof Learn !== 'undefined' ? (() => { try { return localStorage.getItem(Learn.KEY); } catch (e) { return null; } })() : null;
+    this.lastCityText = this.hasCity() ? this.cityText() : null;
+    this.failing = false;
     this.lastLibRaw = this.reader().raw();
     this.save();
     return s;
@@ -114,6 +121,14 @@ const Account = {
       row: r => r.name || null,
       empty: v => !v,
     },
+    // город — сохранение города как есть (то, что лежит в хранилище, со временем сохранения: на другом устройстве досчитаем,
+    // сколько прошло); на страницах читалки города нет
+    city: {
+      get: () => Account.hasCity() ? Account.citySnap() : null,
+      set: v => Account.applyCity(v),
+      row: r => r._city || null,
+      empty: v => !v || (typeof Game !== 'undefined' && Game.isNewCity(v)),
+    },
     learn: {
       get: () => Account.hasLearn() ? Learn.snapshot() : null,
       set: v => Account.applyLearn(v),
@@ -131,6 +146,28 @@ const Account = {
     },
   },
   hasLearn() { return typeof Learn !== 'undefined' && !!Learn.state; },
+  hasCity() { return typeof Game !== 'undefined' && typeof Session !== 'undefined' && !!Session.io && !!Game.state; },
+  /** Сохранение города в хранилище (JSON) — его и пишем в аккаунт: время сохранения в нём сходится с ресурсами. */
+  cityText() { try { return Session.io.load(Game.KEY) || null; } catch (e) { return null; } },
+  cityJson() { return this.cityText() || JSON.stringify(Game.state); },   // ещё ни разу не сохраняли — как есть сейчас
+  citySnap() {
+    const text = this.cityJson();
+    if (!this.cityCache || this.cityCache.text !== text) this.cityCache = { text, v: JSON.parse(text) };
+    return this.cityCache.v;
+  },
+  /** Город из аккаунта — в этот браузер: в хранилище как есть (со временем сохранения из аккаунта — после перезагрузки
+   *  игра досчитает, сколько прошло). Здешний город больше не сохраняем и не крутим: интерфейс перезагружает страницу. */
+  applyCity(v) {
+    if (!v || !this.hasCity()) return;
+    const text = JSON.stringify(v);
+    if (text === this.cityJson()) return;
+    this.applying = true;
+    try { Session.io.save(Game.KEY, text); } finally { this.applying = false; }
+    Game.resetting = true;   // Game.save() больше не пишет — иначе старый город затёр бы этот (например, при закрытии страницы)
+    Game.paused = true;
+    this.lastCityText = text;
+    this.reloadNeeded = true;
+  },
   /** Обучение из аккаунта — в этот браузер (через обычное сохранение обучения); интерфейс потом перезагружает страницу. */
   applyLearn(v) {
     if (!v || !this.hasLearn() || this.same(v, Learn.snapshot())) return;
@@ -339,20 +376,35 @@ const Account = {
     }
     return 'stale';
   },
+  /** Есть изменения, которые не удалось записать (нет связи): город меняется всё время, и «ещё не записано» — обычное дело,
+   *  а вот запись, которая не прошла, игроку стоит показать. */
+  unsent() { return !!(this.state && this.state.profilePending && this.failing); },
   failed(e) {
+    this.failing = true;
     if (this.signedIn()) { this.state.profilePending = true; this.save(); this.changed(); }
     this.warn(e);
     return 'pending';
   },
   warn(e) { try { console.warn('Аккаунт: не сверили —', (e && (e.code || e.message)) || e); } catch (x) { /* консоли нет */ } },
 
-  // ---------- обучение поменялось — в аккаунт ----------
-  /** Хранилище игры с «глазком»: обучение сохранилось — отметить и записать в аккаунт (main.js: Session.start(Account.wrapIO(BrowserIO))). */
+  // ---------- город и обучение поменялись — в аккаунт ----------
+  /** Хранилище игры с «глазком»: город или обучение сохранились — отметить и записать в аккаунт
+   *  (main.js: Session.start(Account.wrapIO(BrowserIO))). */
   wrapIO(io) {
     const self = this;
     return Object.assign(Object.create(io), {
-      save(k, text) { io.save(k, text); if (typeof Learn !== 'undefined' && k === Learn.KEY) self.learnSaved(text); },
+      save(k, text) {
+        io.save(k, text);
+        if (typeof Learn !== 'undefined' && k === Learn.KEY) self.learnSaved(text);
+        if (typeof Game !== 'undefined' && k === Game.KEY) self.citySaved(text);
+      },
     });
+  },
+  /** Город сохраняется раз в 5 секунд — и всякий раз он другой (ресурсы копятся): в аккаунт — не чаще раза в PUSH_EVERY. */
+  citySaved(text) {
+    if (text === this.lastCityText) return;
+    this.lastCityText = text;
+    this.localChanged();
   },
   /** Обучение сохраняется раз в несколько секунд — в аккаунт идёт, только если поменялось, и не чаще раза в PUSH_EVERY. */
   learnSaved(text) {
@@ -420,25 +472,29 @@ const Account = {
   },
   userRef(db, id) { return db.collection('users').doc(id); },
   learnRef(db, id) { return this.userRef(db, id).collection('data').doc('learn'); },
-  /** Строка аккаунта в списке игроков (null — ещё нет) и его обучение — в row._learn (null — обучения в аккаунте ещё нет). */
+  /** Строка аккаунта в списке игроков (null — ещё нет); его город, обучение и читалка — в row._city, row._learn, row._library
+   *  (null — этой части в аккаунте ещё нет). */
   async readRow(who) {
     if (!who.accountId) throw 'noAccountId';
     await this.session(who);
     const db = await this.fbDb();
-    let snap = null, ls = null, lb = null;
-    // строка, обучение и читалка — в одной транзакции: одна и та же версия аккаунта, даже если в этот момент пишет другой браузер
+    let snap = null, ls = null, lb = null, lc = null;
+    // строка, город, обучение и читалка — в одной транзакции: одна и та же версия аккаунта, даже если в этот момент пишет другой браузер
     await this.within(db.runTransaction(async t => {
       snap = await t.get(this.userRef(db, who.accountId));
+      lc = snap.exists ? await t.get(this.partRef(db, who.accountId, 'city')) : null;
       ls = snap.exists ? await t.get(this.learnRef(db, who.accountId)) : null;
       lb = snap.exists ? await t.get(this.partRef(db, who.accountId, 'library')) : null;
     }));
-    if (!snap.exists) { this.sent = { row: null, learn: null, lib: null, libIndex: {} }; return null; }
+    if (!snap.exists) { this.sent = { row: null, city: null, learn: null, lib: null, libIndex: {} }; return null; }
     const row = snap.data();
+    const city = lc && lc.exists ? await this.unpack(lc.data()) : null;
     const json = ls && ls.exists ? await this.unpack(ls.data()) : null;
     const lib = lb && lb.exists ? await this.unpack(lb.data()) : null;
+    row._city = city ? JSON.parse(city) : null;
     row._learn = json ? JSON.parse(json) : null;
     row._library = lib ? JSON.parse(lib) : null;
-    this.sent = { row: this.rowKey(row), learn: json, lib, libIndex: (row._library && row._library.texts) || {} };
+    this.sent = { row: this.rowKey(row), city, learn: json, lib, libIndex: (row._library && row._library.texts) || {} };
     return row;
   },
   partRef(db, id, part) { return this.userRef(db, id).collection('data').doc(part); },
@@ -493,10 +549,11 @@ const Account = {
     }
     return doc;
   },
-  /** Что записать в аккаунт помимо строки — только поменявшееся против sent (что в аккаунте сейчас):
+  /** Что записать в аккаунт помимо строки — только поменявшееся против sent (что в аккаунте сейчас): документ города,
    *  документ обучения, документ читалки, документы своих текстов (новые и исправленные) и удалённые тексты. */
   async plan(sent) {
-    const p = { learnJson: this.learnJson(), learn: null, libJson: null, lib: null, texts: [], gone: [] };
+    const p = { cityJson: this.hasCity() ? this.cityJson() : null, city: null, learnJson: this.learnJson(), learn: null, libJson: null, lib: null, texts: [], gone: [] };
+    if (p.cityJson != null && p.cityJson !== sent.city) p.city = await this.packDoc(p.cityJson);
     if (p.learnJson != null && p.learnJson !== sent.learn) p.learn = await this.packDoc(p.learnJson);
     const lib = this.parts.library.get();
     if (lib) {
@@ -510,6 +567,7 @@ const Account = {
     return p;
   },
   writePlan(t, db, id, p) {
+    if (p.city) t.set(this.partRef(db, id, 'city'), p.city);
     if (p.learn) t.set(this.learnRef(db, id), p.learn);
     if (p.lib) t.set(this.partRef(db, id, 'library'), p.lib);
     for (const [tid, doc] of p.texts) t.set(this.textRef(db, id, tid), doc);
@@ -517,7 +575,7 @@ const Account = {
   },
   /** Что в аккаунте после записи plan. */
   sentAfter(sent, p, rowKey) {
-    return { row: rowKey, learn: p.learnJson != null ? p.learnJson : sent.learn, lib: p.libJson != null ? p.libJson : sent.lib,
+    return { row: rowKey, city: p.cityJson != null ? p.cityJson : sent.city, learn: p.learnJson != null ? p.learnJson : sent.learn, lib: p.libJson != null ? p.libJson : sent.lib,
       libIndex: p.libJson != null ? JSON.parse(p.libJson).texts : sent.libIndex };
   },
   /** JSON из документа данных (сжатого или нет). */
@@ -555,7 +613,7 @@ const Account = {
       this.writePlan(t, db, s.accountId, p);
     }), 30000);
     this.sent = this.sentAfter(sent, p, this.rowKey(data));
-    s.linked = s.accountId; this.stale = false;
+    s.linked = s.accountId; this.stale = false; this.failing = false;
     if (rev === this.rev) delete s.profilePending; else { s.profilePending = true; this.later(); }   // пока писали, здесь что-то поменялось — допишем
     this.save();
     this.changed();
@@ -580,6 +638,7 @@ const Account = {
     }), 30000);
     if (other) { this.goStale(); throw 'stale'; }
     this.sent = this.sentAfter(sent, p, rowKey);
+    this.failing = false;
     if (rev === this.rev) delete s.profilePending; else { s.profilePending = true; this.later(); }   // пока писали, здесь что-то поменялось — допишем
     this.save();
     this.changed();

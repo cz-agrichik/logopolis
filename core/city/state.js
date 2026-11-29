@@ -102,6 +102,14 @@ const Game = {
     this.state.lastSave = Date.now();
     if (this.io) this.io.save(this.KEY, JSON.stringify(this.state));
   },
+  /** Город без прогресса — как только что начатый (newState): эпоха первая, знаний и Логоса нет, стоят только
+   *  стартовые хижина и загон 1-го уровня. Терять в нём нечего: при входе в аккаунт город оттуда возьмём без вопросов. */
+  isNewCity(s) {
+    if (!s) return true;
+    const b = s.buildings || [];
+    return !s.epoch && !(s.techs || []).length && !s.logosEarned && !s.logos && !(s.stash || []).length
+      && b.length <= 2 && b.every(x => (x.type === 'house' || x.type === 'goatpen') && x.level === 1);
+  },
   /** Новая игра: город, знания и Логос — с нуля. Обучение хранится отдельно и не трогается. */
   newGame() {
     const s = this.newState();

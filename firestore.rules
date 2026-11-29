@@ -2,7 +2,7 @@
 // Публикуются сами: push в main, где изменился этот файл, — GitHub Actions (tools/rules/deploy.js, README → «Запуск»).
 // Вручную (если нужно): консоль Firebase → Firestore Database → вкладка «Rules» → заменить всё этим → Publish.
 // Строка — users/<главный id аккаунта>: 'google:<uid в Firebase>' или 'telegram:<номер в Telegram>'.
-// Данные аккаунта — users/<id>/data/<часть>: learn (обучение), library (читалка) — сжатые gzip в gz или JSON строкой в json;
+// Данные аккаунта — users/<id>/data/<часть>: city (город), learn (обучение), library (читалка) — сжатые gzip в gz или JSON строкой в json;
 // свои тексты читалки — users/<id>/texts/<id>, по документу на текст.
 // Удалять строки, писать что-то ещё и лишние поля нельзя.
 // Владелец проекта видит всё в консоли — правила на консоль не действуют.
@@ -33,11 +33,11 @@ service cloud.firestore {
       allow update: if mine() && valid() && request.resource.data.createdAt == resource.data.createdAt;   // дату регистрации не переписать
       allow delete: if false;
 
-      // данные аккаунта по частям: learn — обучение, library — читалка (карточки слов, оглавление своих текстов); дальше — city
+      // данные аккаунта по частям: city — город, learn — обучение, library — читалка (карточки слов, оглавление своих текстов)
       match /data/{part} {
         function validPart() {
           let d = request.resource.data;
-          return part in ['learn', 'library']
+          return part in ['city', 'learn', 'library']
             && d.keys().hasOnly(['gz', 'json', 'size', 'browserId', 'updatedAt'])
             && (d.gz is bytes || d.json is string)
             && (!('gz' in d) || d.gz.size() <= 1000000)

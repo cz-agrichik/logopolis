@@ -78,8 +78,10 @@
   });
   // во фоне игра «спит», а при возвращении досчитывает офлайн-прогресс по общим правилам
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { Session.saveAll(); Game.paused = true; return; }
+    // прячут — сохранить и сразу дописать в аккаунт (не ждать PUSH_EVERY: на телефоне вкладку могут и не вернуть)
+    if (document.hidden) { Session.saveAll(); Game.paused = true; Account.libraryCheck(); Account.flush(); return; }
     if (Session.check()) return;   // пока нас не было, в другой вкладке игра ушла вперёд
+    if (Account.stale) return;   // под аккаунтом играют в другом браузере — этот город устарел, не крутим
     syncReading();
     const a = Game.catchUp();
     Game.paused = false; last = performance.now();
