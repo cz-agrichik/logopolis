@@ -18,8 +18,10 @@ const Cat = (() => {
     if (B.forms) b.forms = B.forms.map((f, i) => f ? m(f, T.forms[i]) : null);
     bld[id] = b;
   }
-  const techs = TECHS.map(t => m(t, Lex.tech[t.id]));
-  const rites = RITUALS.map(r => m(r, Lex.rite[r.id]));
+  // знание и обряд: lore — рассказ (необязательный), fx — что даёт; desc — всё вместе, как читается целиком
+  const told = x => Object.assign(x, { fx: x.desc, desc: x.lore ? x.lore + ' ' + x.desc : x.desc });
+  const techs = TECHS.map(t => told(m(t, Lex.tech[t.id])));
+  const rites = RITUALS.map(r => told(m(r, Lex.rite[r.id])));
   // «Серебряная монета»: серебро зовётся монетами, значок — монета с лежащим бараном. Ключ ресурса прежний (silver):
   // запасы, цены и дань не меняются, меняется только то, как ресурс называется и рисуется.
   const coined = () => !!(typeof Game !== 'undefined' && Game.state && Game.hasTech(BALANCE.coinTech));

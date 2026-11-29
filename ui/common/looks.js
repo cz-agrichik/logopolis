@@ -82,10 +82,11 @@ const Looks = {
     return this.icons(type, level, epoch).join() !== this.icons(type, level - 1, epoch).join();
   },
 
-  /** Описание обряда с числами, которые растут с эпохами ({min}, {supply}, {floor} в тексте). */
-  riteDesc(R) {
+  /** Описание обряда с числами, которые растут с эпохами ({min}, {supply}, {floor} в тексте);
+   *  part — 'lore' (рассказ) или 'fx' (что даёт), без него — целиком. */
+  riteDesc(R, part) {
     const m = n => `${n} ${plural(n, 'минуту', 'минуты', 'минут')}`;
-    return R.desc.replace('{min}', m(Math.round(Game.ritualDur(R) / 60))).replace('{supply}', m(Game.suppliesSec() / 60)).replace('{floor}', 30 * (1 + Game.state.epoch))
+    return String((part ? R[part] : R.desc) || '').replace('{min}', m(Math.round(Game.ritualDur(R) / 60))).replace('{supply}', m(Game.suppliesSec() / 60)).replace('{floor}', 30 * (1 + Game.state.epoch))
       .replace(/\{res:(\w+)\}/g, (_, k) => Cat.res[Game.liveKey(k)].name.toLowerCase());   // ушедший ресурс — его преемник
   },
   /** Медальон знания и обряда. */

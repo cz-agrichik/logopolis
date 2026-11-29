@@ -419,6 +419,10 @@ const UI = {
   techIcon(T) { return Looks.techIcon(T); },
   reasonHtml(st) { return st && st.reason && !st.ok ? `<div class="item-lock">${esc(Msg.reason(st.reason))}</div>` : ''; },
   pediaBtn(id) { return `<button class="q" data-pedia="${id}" title="Кипропедия">?</button>`; },
+  /** «?» с подписью — справка обо всём разделе, а не о соседней карточке. */
+  pediaAbout(id, text) { return `<button class="q q-wide" data-pedia="${id}" title="Кипропедия">? ${esc(text)}</button>`; },
+  /** Описание знания или обряда: рассказ и что даёт — отдельно (на телефоне рассказа нет, а «что даёт» — целиком). */
+  descHtml(lore, fx) { return `<div class="item-desc">${lore ? `<span class="d-lore">${esc(lore)} </span>` : ''}<span class="d-fx">${esc(fx)}</span></div>`; },
   /** Какое изученное знание сделало здание этого типа устаревшим. */
   retiringTechName(type) {
     const T = Game.retiringTech(type);
@@ -506,7 +510,7 @@ const UI = {
     }
     return `<div class="item tech ${st.learned ? 'learned' : ''}">
       <div class="item-ic">${this.techIcon(T)}</div>
-      <div class="item-body"><div class="item-title">${esc(T.name)} ${this.pediaBtn('t:' + T.id)}</div>${st.learned ? '' : `<div class="item-desc">${esc(T.desc)}</div>`}${body}</div>
+      <div class="item-body"><div class="item-title">${esc(T.name)} ${this.pediaBtn('t:' + T.id)}</div>${st.learned ? '' : this.descHtml(T.lore, T.fx)}${body}</div>
     </div>`;
   },
 
@@ -536,7 +540,7 @@ const UI = {
     return `<div class="item rite ${left ? 'active' : ''} ${st.ok || left ? '' : 'disabled'}">
       <div class="item-ic">${this.riteIcon(R)}</div>
       <div class="item-body"><div class="item-title">${esc(R.name)}${left ? ` <span class="rite-live">идёт · ${mm}</span>` : ''}</div>
-        <div class="item-desc">${esc(Looks.riteDesc(R))}</div>
+        ${this.descHtml(Looks.riteDesc(R, 'lore'), Looks.riteDesc(R, 'fx'))}
         ${st.hidden ? `<div class="item-lock">Обряд сменился новым — идущее благословение доиграет до конца</div>`
           : st.locked ? `<div class="item-lock">🔒 ${esc(Msg.reason(st.reason))}</div>` : `<div class="chips">${this.costHtml(st.cost, st.logos)}${!st.logos ? '<span class="chip muted">без λ</span>' : ''}</div>
         ${st.cd ? '' : this.reasonHtml(st)}`}</div>
@@ -548,7 +552,7 @@ const UI = {
     const s = Game.state;
     // «Сбор припасов» — не благословение, а мгновенная выдача: отдельно и сверху
     let h = `<div class="supply">${this.riteCard(Cat.rite.elders)}</div>`;
-    h += `<h3>Обряды <small>благословения на время</small> ${this.pediaBtn('a:religion')}</h3>`;
+    h += `<h3>Обряды <small>благословения на время</small> ${this.pediaAbout('a:religion', 'об обрядах')}</h3>`;
     for (let e = s.epoch; e >= 0; e--) {
       // обряды, которые сменились новыми (стада → праздник лозы и оливы, звёзды → Утренняя звезда), прячем — если только они не идут прямо сейчас
       const list = Cat.rites.filter(r => r.epoch === e && !r.instant && (!Game.ritualStatus(r).hidden || s.buffs[r.id]));
@@ -790,24 +794,24 @@ const UI = {
     const sh = st.ship, give = Object.entries(sh.give).map(([k, v]) => `<span class="chip good"><i>${Art.res(k)}</i>+${fmt(v)}</span>`).join('');
     const lock = (ok, reason) => ok ? '' : `<div class="item-lock">${esc(Msg.reason(reason))}</div>`;
     // груз (или несколько на выбор — с Гаванью Нового Пафоса и Сараями Китиона) и монеты: у каждого своя строка и своя кнопка
-    const deal = (o, i) => { const P = Cat.ship.packs[o.pack]; return `<div class="ship-pack">
-        <div class="sp-name"><b>${esc(P[0])}</b><span class="dim">${esc(P[1])}.</span></div>
-        <div class="ship-deal"><span class="chips">${this.costHtml(o.want)}</span><span class="arrow">→</span><span class="chips">${give}</span>
-          <button class="btn gold small" data-action="ship-load" data-alt="${i}" ${o.ok ? '' : 'disabled'}>Отгрузить</button></div>
-        ${lock(o.ok, o.reason)}</div>`; };
+    // строка груза: название и кнопка — сверху, пояснение, потом «что отдаём → что получаем» (на узком экране кнопка не съезжает вниз)
+    const pack = (name, about, cost, btn) => `<div class="ship-pack">
+        <div class="sp-head"><b>${name}</b>${btn}</div><div class="sp-about dim">${about}</div>
+        <div class="ship-deal"><span class="chips">${cost}</span><span class="arrow">→</span><span class="chips">${give}</span></div>`;
+    const deal = (o, i) => { const P = Cat.ship.packs[o.pack];
+      return pack(esc(P[0]), esc(P[1]) + '.', this.costHtml(o.want), `<button class="btn gold small" data-action="ship-load" data-alt="${i}" ${o.ok ? '' : 'disabled'}>Отгрузить</button>`)
+        + `${lock(o.ok, o.reason)}</div>`; };
     const nOff = st.offers.length;
     const n = st.deals.left, done = st.deals.done;
     this.showModal(`<div class="ship-modal"><div class="dim">Гавань · ${esc(Cat.ship.name)}</div>
-      <h2>${Art.svg('ship', 'inl')} ${nOff > 1 ? `${['', '', 'Два', 'Три', 'Четыре', 'Пять'][nOff]} груза на выбор` : esc(Cat.ship.packs[sh.pack][0])}</h2>
+      <h2>${Art.svg('ship', 'inl')} ${nOff > 1 ? `${['', '', 'Два', 'Три', 'Четыре', 'Пять'][nOff]} груза на выбор` : esc(Cat.ship.packs[sh.pack][0])} ${this.pediaBtn('a:ships')}</h2>
       <p>Кормчий платит папирусом — его на Кипре не делают, его везут из Египта. Ждёт, пока не отправите.
         Сделок осталось: <b>${n} из ${st.deals.max}</b>${done ? ` (уже ${done})` : ''} — после последней корабль отчалит сам.</p>
       ${st.offers.map(deal).join('')}
-      <div class="ship-pack"><div class="sp-name"><b>Купить у кормчего</b><span class="dim">те же ${fmt(sh.give.papyrus)} папируса — за монеты.</span></div>
-        <div class="ship-deal"><span class="chips">${this.costHtml(st.buy.cost)}</span><span class="arrow">→</span><span class="chips">${give}</span>
-          <button class="btn small" data-action="ship-buy" ${st.buy.ok ? '' : 'disabled'}>Купить</button></div>
-        ${lock(st.buy.ok, st.buy.reason)}</div>
+      ${pack('Купить у кормчего', `те же ${fmt(sh.give.papyrus)} папируса — за монеты.`, this.costHtml(st.buy.cost),
+        `<button class="btn small" data-action="ship-buy" ${st.buy.ok ? '' : 'disabled'}>Купить</button>`)}${lock(st.buy.ok, st.buy.reason)}</div>
       <div class="em-actions"><button class="btn ${done ? 'gold' : 'ghost'}" data-action="ship-off">⛵ Отправление</button></div>
-      <div class="hint dim">${done ? '' : 'Отправить без сделок — без штрафа. '}Следующий корабль придёт через ${Game.shipRules().every / 60} ${plural(Game.shipRules().every / 60, 'минуту', 'минуты', 'минут')} после отправления. ${this.pediaBtn('a:ships')}</div></div>`, { small: true });
+      <div class="hint dim">${done ? '' : 'Отправить без сделок — без штрафа. '}Следующий корабль придёт через ${Game.shipRules().every / 60} ${plural(Game.shipRules().every / 60, 'минуту', 'минуты', 'минут')} после отправления.</div></div>`, { small: true });
   },
 
   /** Окно эпохи: новая эпоха — или first: новая игра поверх прежней (игрок игру уже знает — только рассказ о начале пути;
