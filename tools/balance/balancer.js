@@ -1,7 +1,7 @@
 'use strict';
 // Балансер в консоли: короткая сводка по эпохам. Полный отчёт — страница tools/balance/balancer.html (открыть с диска).
 //
-//   node tools/balance/balancer.js            все открытые эпохи (0–4, римский Кипр — описанная четверть)
+//   node tools/balance/balancer.js            все открытые эпохи (0–4, римский Кипр — описанные 3/8)
 //
 // Расчёт — tools/balance/balancer-core.js (общий для страницы и консоли), поверх ядра игры.
 const path = require('path');

@@ -158,9 +158,12 @@ const Game = {
   /** Чудо убрано на склад: не стоит на карте, бонусы не действуют, но поставить можно бесплатно. */
   stashed(type) { return (this.state.stash || []).includes(type); },
   owned(type) { return this.built(type) || this.stashed(type); },
-  maxLevel() {
-    for (let e = this.state.epoch; e >= 0; e--) if (EPOCHS[e].maxLevel) return EPOCHS[e].maxLevel;
-    return 1;
+  /** Предел уровня: эпохи — или здания type, если знание подняло его выше (maxLevelTech: склады после «Обожжённого кирпича»). */
+  maxLevel(type) {
+    let m = 1;
+    for (let e = this.state.epoch; e >= 0; e--) if (EPOCHS[e].maxLevel) { m = EPOCHS[e].maxLevel; break; }
+    for (const [t, L] of Object.entries((type && BUILDINGS[type] && BUILDINGS[type].maxLevelTech) || {})) if (L > m && this.hasTech(t)) m = L;
+    return m;
   },
 
   /** Облик здания в эпохе (структура: capBonus). Название и значок облика — в словаре. */

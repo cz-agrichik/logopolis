@@ -890,7 +890,7 @@ test('дань: Ассирия грабит, Египет — как средн�
   s.techs.push('iron', 'phoenicians', 'viticulture', 'pharaoh'); G.tick(0.001); s.pop = 100;   // такт сам подрежет жителей под дома — число ставим после
   assert.equal(G.overlord(), 'egypt');
   // Египет: столько, сколько в среднем унесли бы ассирийцы (30% ценности остальных запасов), — но серебром
-  for (const k of Object.keys(s.res)) s.res[k] = 1000;
+  for (const k of Object.keys(s.res)) s.res[k] = k === 'brick' ? 0 : 1000;   // кирпича в железном веке ещё нет
   const W = BAL.worth, other = ['food', 'wood', 'stone', 'copper', 'iron', 'amphora'].reduce((t, k) => t + 1000 * W[k], 0);
   const due = Math.ceil(other * 0.3 / W.silver);
   assert.equal(G.tributeDue(), due);
@@ -903,12 +903,12 @@ test('дань: Ассирия грабит, Египет — как средн�
   assert.equal(r.paid, 50); assert.equal(r.short, due2 - 50); assert.equal(s.res.silver, 0);
   assert.ok(r.pct > 0 && r.pct <= 0.5 * (due2 - 50) / due2 + 1e-9, 'грабят только недоплаченную долю');
   // стены: вдвое меньше; флот: ещё −25%
-  for (const k of Object.keys(s.res)) s.res[k] = 1000;
+  for (const k of Object.keys(s.res)) s.res[k] = k === 'brick' ? 0 : 1000;
   s.buildings.push({ id: 960, type: 'sp_walls', level: 1, x: 4, y: 1 }); G.tick(0.001); s.pop = 100;
-  for (const k of Object.keys(s.res)) s.res[k] = 1000;
+  for (const k of Object.keys(s.res)) s.res[k] = k === 'brick' ? 0 : 1000;
   assert.equal(G.tributeDue(), Math.ceil(other * 0.15 / W.silver));
   s.techs.push('fleet'); G.tick(0.001); s.pop = 100;
-  for (const k of Object.keys(s.res)) s.res[k] = 1000;
+  for (const k of Object.keys(s.res)) s.res[k] = k === 'brick' ? 0 : 1000;
   assert.equal(G.tributeDue(), Math.ceil(Math.ceil(other * 0.15 / W.silver) * 0.75));
   // присяга Персии: сумма считается один раз и не растёт с городом
   s.res.silver = 3000; s.res.stone = 3000; s.res.amphora = 3000; s.logos = 5000;
@@ -1023,6 +1023,7 @@ function hellenic(C) {
   s.techs = C.get('TECHS').filter(t => t.epoch < 3).map(t => t.id);
   s.pop = 150; s.logos = 5000;
   for (const k of Object.keys(s.res)) s.res[k] = 3000;
+  s.res.brick = 0;   // кирпич — только после «Обожжённого кирпича» (Римский Кипр)
   s.buildings.push({ id: 880, type: 'storehouse', level: 12, x: 5, y: 7 }, { id: 881, type: 'storehouse', level: 12, x: 6, y: 7 });
   G.tick(0.001);
   return G;
@@ -1336,12 +1337,12 @@ test('Римский Кипр: откупщики раз в 20 минут — с
   // Эдикт Цицерона: всегда 2500
   s.techs.push('cicero'); G.tick(0.001); s.publicaniDue = 9990;
   assert.equal(G.tributeDue(), 2500); assert.equal(T.cicero.effect.publicani, 2500);
-  // «через силу» у Эдикта — 80% папируса по ценнику и без монет; у остальных — 40% папирус, 30% монеты, 30% остальное
+  // «через силу» у Эдикта — 80% папируса по ценнику и без монет; у остальных — 30% папирус, 45% монеты, 25% остальное
   const val = c => Object.entries(c).reduce((t, [k, n]) => t + n * W[k], 0), share = (c, k) => (c[k] || 0) * W[k] / val(c);
   assert.ok(!T.cicero.labor.silver && Math.abs(share(T.cicero.labor, 'papyrus') - 0.8) < 0.03, 'папирус ' + share(T.cicero.labor, 'papyrus'));
-  for (const id of ['apollonius', 'pax', 'genetrix']) {
+  for (const id of ['apollonius', 'pax', 'genetrix', 'firedbrick', 'christians']) {
     const c = T[id].labor;
-    assert.ok(Math.abs(share(c, 'papyrus') - 0.4) < 0.02 && Math.abs(share(c, 'silver') - 0.3) < 0.02, id + ' ' + share(c, 'papyrus') + ' ' + share(c, 'silver'));
+    assert.ok(Math.abs(share(c, 'papyrus') - 0.3) < 0.01 && Math.abs(share(c, 'silver') - 0.45) < 0.01, id + ' ' + share(c, 'papyrus') + ' ' + share(c, 'silver'));
   }
   // офлайн: срок вышел — побор один раз, в конце
   s.timers.raid = 10; s.lastSave = C.clock.now - 600e3; s.res.silver = 3000;
@@ -1349,12 +1350,12 @@ test('Римский Кипр: откупщики раз в 20 минут — с
   assert.ok(away.raid && away.raid.lord === 'rome' && away.raid.paid === 2500); assert.equal(s.timers.raid, 1200);
 });
 
-test('Римский Кипр: четыре знания, Меркуралии вместо «Обряда торговли» (×3, сразу корабль), Римский храм Афродиты', () => {
+test('Римский Кипр: первые знания, Меркуралии вместо «Обряда торговли» (×3, сразу корабль), Римский храм Афродиты', () => {
   const C = fresh(), G = hellenic(C), s = G.state, T = C.get('TECH_BY_ID'), R = C.get('RITUAL_BY_ID'), B = C.get('BUILDINGS');
   s.techs = C.get('TECHS').filter(t => t.epoch < 4).map(t => t.id); s.epoch = 4; s.logos = 9000; G.tick(0.001);
-  const ids = ['cicero', 'apollonius', 'pax', 'genetrix'];
+  const ids = ['cicero', 'apollonius', 'pax', 'genetrix', 'firedbrick', 'christians'];
   assert.deepEqual([...C.get('TECHS').filter(t => t.epoch === 4).map(t => t.id)], ids);
-  assert.deepEqual(ids.map(id => T[id].logos), [110, 120, 130, 140]);
+  assert.deepEqual(ids.map(id => T[id].logos), [110, 120, 130, 140, 150, 160]);
   assert.ok(!G.techStatus(T.cicero).locked, 'Эдикт Цицерона открыт сразу');
   for (const id of ids.slice(1)) assert.ok(G.techStatus(T[id]).locked, id);
   // цены — в складе
@@ -1392,6 +1393,89 @@ test('Римский Кипр: четыре знания, Меркуралии �
   assert.ok(Math.abs(after.bonus.silver - before.bonus.silver - 0.2) < 1e-9 && after.bonus.food === before.bonus.food && after.logos === before.logos);
   assert.ok(G.hasWonder('sp_aphrodite'), 'Утренняя звезда остаётся'); assert.ok(!G.ritualStatus(R.morningstar).hidden);
   assert.equal(B.sp_paphia.logos, 600);
+});
+
+test('Римский Кипр: «Обожжённый кирпич» — камень уходит в кирпич 2 : 1, склады — из кирпича и до 18-го уровня', () => {
+  const C = fresh(), G = hellenic(C), s = G.state, T = C.get('TECH_BY_ID'), B = C.get('BUILDINGS'), BAL = C.get('BALANCE');
+  s.techs = C.get('TECHS').filter(t => t.epoch < 4).map(t => t.id).concat('cicero', 'apollonius', 'pax', 'genetrix'); s.epoch = 4; s.logos = 9000;
+  const st = { id: 970, type: 'storehouse', level: 15, x: 7, y: 7 };
+  const q = G.map.find(t => !G.buildingAt(t.x, t.y) && G.canPlaceOn('quarry', t));
+  const quarry = { id: 971, type: 'quarry', level: 9, x: q.x, y: q.y };
+  s.buildings.push(st, quarry); G.tick(0.001);
+  // до знания: склад упёрся в 15-й — выше его поднимет «Обожжённый кирпич»
+  assert.equal(G.maxLevel('storehouse'), 15);
+  let up = G.upgradeInfo(st);
+  assert.ok(up.capped && up.reason.code === 'needTech' && up.reason.tech === 'firedbrick', JSON.stringify(up));
+  assert.ok(!G.resVisible('brick'));
+  const stoneProd = G.prodOf(quarry).stone, stoneTrade = G.tradeOf(quarry).stone;
+  assert.ok(stoneProd > 0 && stoneTrade > 0);
+  for (const k of Object.keys(s.res)) s.res[k] = 20000;
+  s.res.brick = 0;
+  assert.ok(G.research('firedbrick'), JSON.stringify(G.techStatus(T.firedbrick)));
+  // запасы: (20000 − 12000) камня → 4000 кирпичей; камня больше нет
+  assert.equal(s.res.stone, 0); assert.equal(s.res.brick, 4000);
+  assert.ok(!G.resVisible('stone') && G.resVisible('brick'));
+  // выпуск каменоломни и её торговая линия (железные орудия) — кирпичом, вдвое меньше
+  assert.ok(Math.abs(G.prodOf(quarry).brick - stoneProd / 2) < 1e-9 && !G.prodOf(quarry).stone);
+  assert.ok(Math.abs(G.tradeOf(quarry).brick - stoneTrade / 2) < 1e-9 && !G.tradeOf(quarry).stone);
+  // цены с камнем — кирпичом
+  assert.deepEqual({ ...G.techPrice(T.christians, 'labor').cost }, { papyrus: 260, silver: 19400, iron: 6300, amphora: 18000, brick: 10000, food: 20000 });
+  // склад: цена — вся кирпичом (дерево по ценнику: 80 дерева = 56 камня, + 60 = 116 камня = 58 кирпичей)
+  const n = s.buildings.filter(b => b.type === 'storehouse' && !b.from).length;
+  assert.deepEqual({ ...G.buildCost('storehouse') }, { brick: Math.ceil(Math.ceil(116 * 1.25 ** n) / 2) });
+  const c16 = G.upgradeCost('storehouse', 16);
+  assert.deepEqual(Object.keys(c16.cost).sort(), ['brick', 'iron', 'silver']); assert.equal(c16.logos, 0);
+  assert.equal(c16.cost.brick, Math.ceil(Math.ceil(116 * BAL.upCostBase * BAL.upCostGrowth ** 14) / 2));
+  assert.deepEqual(JSON.parse(JSON.stringify(G.upgradeCost('storehouse', 18))), { cost: {}, logos: 72 });
+  // уровни 16–18: предел склада — 18, остальных — прежние 15
+  assert.equal(G.maxLevel('storehouse'), 18); assert.equal(G.maxLevel('quarry'), 15); assert.equal(G.maxLevel(), 15);
+  up = G.upgradeInfo(st); assert.ok(!up.capped && up.target === 16, JSON.stringify(up));
+  st.level = 17; s.logos = 100; G.tick(0.001);
+  assert.ok(G.upgrade(st)); assert.equal(st.level, 18); assert.equal(s.logos, 28);
+  up = G.upgradeInfo(st); assert.ok(up.capped && up.reason.code === 'levelCap' && up.reason.max === 18, JSON.stringify(up));
+  assert.ok(Math.abs(G.storeMult(18) / G.storeMult(17) - 1.5) < 1e-9 && Math.abs(G.storeMult(17) / G.storeMult(16) - 1.2) < 1e-9);
+  assert.equal(G.workersOf(st), B.storehouse.workers + 7, '18-й — седьмой уровень мудрости');
+  // таблица уровней в справке — до 18-го у складов, до 15-го у остальных; работники — как в ядре
+  assert.equal(G.levelTable('storehouse').rows.length, 18); assert.equal(G.levelTable('quarry').rows.length, 15);
+  assert.equal(G.levelTable('storehouse').rows[17].workers, G.workersOf(st));
+  // руками, козы и «Сбор припасов» — кирпич вместо камня
+  const hill = G.map.find(t => t.t === 'hill' && !G.buildingAt(t.x, t.y));
+  const b0 = s.res.brick; assert.equal(G.gather(hill).res, 'brick'); assert.equal(s.res.brick, b0 + 5);
+  assert.ok(G.basicRes().includes('brick') && !G.basicRes().includes('stone'));
+  assert.ok(G.suppliesNow().brick >= 150 && !G.suppliesNow().stone);
+  // корабль, пришедший за камнем до знания, просит кирпич
+  s.ship = { pack: 'stone', want: { stone: 2000, wood: 1800 }, give: { papyrus: 10 }, deals: 0 };
+  assert.deepEqual({ ...G.shipOffers()[0].want }, { brick: 1000, wood: 1800 });
+});
+
+test('Римский Кипр: «Первые христиане» — Гробница Лазаря (обязательное чудо) и два золотых часа: Литургия и Лазарева суббота', () => {
+  const C = fresh(), G = hellenic(C), s = G.state, T = C.get('TECH_BY_ID'), R = C.get('RITUAL_BY_ID'), B = C.get('BUILDINGS'), E = C.get('EPOCHS');
+  s.techs = C.get('TECHS').filter(t => t.epoch < 4).map(t => t.id).concat('cicero', 'pax', 'genetrix'); s.epoch = 4; s.logos = 9000;
+  s.buildings.push({ id: 972, type: 'storehouse', level: 15, x: 7, y: 7 }); G.tick(0.001);
+  assert.deepEqual([...E[4].must], ['sp_paphia', 'sp_lazarus']); assert.ok(G.advanceWonders().includes('sp_lazarus'));
+  assert.equal(B.sp_lazarus.logos, 750); assert.ok(!B.sp_lazarus.effect, 'бонуса нет — только золотые часы');
+  assert.ok(G.techStatus(T.firedbrick).locked, '«Обожжённому кирпичу» нужна ещё «Скамья Гиппократа»');
+  assert.ok(!G.techStatus(T.christians).locked);
+  assert.ok(G.buildStatus('sp_lazarus').locked);
+  for (const id of ['liturgy', 'lazarus']) assert.equal(G.ritualStatus(R[id]).reason.code, 'needBuilding');
+  for (const k of Object.keys(s.res)) s.res[k] = 20000;
+  assert.ok(G.research('christians'));
+  for (const k of Object.keys(s.res)) s.res[k] = 20000;
+  const t = G.map.find(t => !G.buildingAt(t.x, t.y) && G.canPlaceOn('sp_lazarus', t));
+  assert.ok(G.build('sp_lazarus', t.x, t.y), JSON.stringify(G.buildStatus('sp_lazarus')));
+  assert.equal(s.logos, 9000 - 160 - 750);
+  // золотые часы: подношения, без λ; +50% на 12 минут раз в 8 часов и +100% раз в 160 часов (по настоящим часам)
+  const L0 = G.effects().logos;
+  assert.equal(G.ritualStatus(R.liturgy).logos, 0);
+  let r = G.perform('liturgy'); assert.equal(r.minutes, 12);
+  assert.ok(Math.abs(G.effects().logos - L0 - 0.5) < 1e-9);
+  r = G.perform('lazarus'); assert.equal(r.minutes, 12);
+  assert.ok(Math.abs(G.effects().logos - L0 - 1.5) < 1e-9);
+  assert.equal(s.readyAt.liturgy, C.clock.now + 8 * 3600e3); assert.equal(s.readyAt.lazarus, C.clock.now + 160 * 3600e3);
+  assert.equal(G.ritualStatus(R.lazarus).reason.code, 'cooldown');
+  assert.ok(G.goldenRites().some(x => x.id === 'liturgy') && G.goldenRites().some(x => x.id === 'lazarus'));
+  // со Стоей Зенона — 15 минут, как и остальные золотые часы
+  assert.equal(B.sp_stoa.effect.riteDur.liturgy, 180); assert.equal(B.sp_stoa.effect.riteDur.lazarus, 180);
 });
 
 test('обряды: «Всей семьёй» не дорожает с эпохами и длится 30/35/40/45 минут; «Сбор припасов» — 3/4/5/6 минут выпуска', () => {

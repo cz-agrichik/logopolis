@@ -40,6 +40,9 @@ const PHOTOS = {
   'e:4': [['Kourion', 'Курион'], ['Paphos mosaics', 'мозаики Пафоса']],
   'b:sp_paphia': [['Sanctuary of Aphrodite Paphia', 'святилище в Палеопафосе'], ['Roman provincial coin Cyprus Paphos temple', 'храм Пафоса на монетах']],
   't:apollonius': [['Apollonius of Kition', 'рисунки вправления вывихов']],
+  't:firedbrick': [['Kourion baths', 'бани Куриона'], ['hypocaust', 'гипокауст'], ['Roman brick stamp', 'клейма на римском кирпиче']],
+  't:christians': [['Agia Solomoni catacomb Paphos', 'катакомба Агии Соломони в Пафосе'], ['Saint Paul pillar Paphos', 'столб святого Павла в Пафосе']],
+  'b:sp_lazarus': [['Church of Saint Lazarus Larnaca', 'церковь Святого Лазаря в Ларнаке'], ['Saint Lazarus tomb Larnaca', 'гробница под алтарём']],
   't:symposion': [['kylix symposium', 'чаши-килики']],
   't:choregia': [['theatre mask ancient Greek', 'театральные маски']],
   'a:events': [['Cyprus mouflon', 'кипрский муфлон'], ['goats Cyprus', 'козы на Кипре'], ['halloumi', 'халлуми']],
@@ -63,6 +66,7 @@ const RES_STORY = {
   food: 'Ячмень и пшеница кормили остров тысячи лет: каша, лепёшки, зерно в запас на зиму. Неурожайный год означал голод.',
   wood: 'Сосны Троодоса шли на балки, лодки и, главное, на уголь: чтобы выплавить медь, сжигали целые рощи.',
   stone: 'Известняк, гипс, речные валуны — из камня клали цоколи круглых домов, а позже — стены городов и святилищ.',
+  brick: 'Сырцовый кирпич — глину с соломой, высушенную на солнце, — на Кипре знали тысячелетиями, а обожжённый — римский размах: кирпич и черепицу формуют одной меры и обжигают в печах целыми партиями. Он не боится ни дождя, ни огня.',
   cheese: 'Сыр — способ сохранить молоко до зимы. Кипрские пастухи веками делают халлуми, который не тает на огне.',
   goods: 'Фигурки из голубовато-зелёного камня, расписная посуда, бусы, а позже — кипрские кувшины, которые находят в Египте и Леванте.',
   copper: 'Латинское cuprum — «кипрский металл». Царь Аласии отправлял медь фараону вместе с письмами, где называл его «братом».',
@@ -115,6 +119,8 @@ const TECH_STORY = {
   apollonius: 'Аполлоний из Китиона учился в Александрии у врача Зопира и написал в трёх книгах комментарий к трактату Гиппократа «О суставах» — о том, как вправлять вывихи, — и посвятил его царю Птолемею. Рисунки к нему — больные на скамье Гиппократа с воротами, на лестницах и досках — дошли до нас в византийской рукописи X в. из Флоренции; их считают копиями рисунков самого Аполлония. Это одна из древнейших иллюстрированных книг по медицине.',
   pax: 'Pax Romana — «римский мир», почти двести лет без больших войн внутри империи: от Августа (27 г. до н. э.) до Марка Аврелия. На море больше нет ни вражеских флотов, ни пиратов, и римляне зовут Средиземное море «нашим» — mare nostrum. Кипрская медь, вино, масло и лес идут в Италию и Египет, а сам остров на века становится одной из самых тихих провинций.',
   genetrix: 'Юлии вели свой род от Юла, сына Энея, а Энея родила Венера. Цезарь построил в Риме храм Венеры Прародительницы (Venus Genetrix), а для римлян древняя богиня Пафоса и была Венерой. Пафос при римлянах — столица провинции; Август помог отстроить город, и он стал зваться Августой, а позже — Августой Клавдиевой Флавиевой, по именам императорских родов.',
+  firedbrick: 'Римский бетон — известковый раствор с вулканическим пеплом и щебнем — заливали между стенками, а снаружи облицовывали камнем или обожжённым кирпичом. На Кипре кирпич нужнее всего там, где жар: в банях у святилища Аполлона в Курионе топку выложили огнеупорным кирпичом, а горячий пол лёг на столбики из кирпича на известковом растворе. Кирпич и черепицу делала местная мастерская.',
+  christians: 'Варнава, спутник апостола Павла, родом с Кипра. В 45–46 гг. они (с ними — Иоанн Марк) приплыли в Саламин, проповедовали в синагогах и прошли весь остров до Пафоса, где уверовал римский проконсул Сергий Павел. Церковь Кипра с тех пор считает себя апостольской, а Китион — городом Лазаря: по преданию, он был здесь епископом тридцать лет.',
   gifts: 'Персы прозвали царя Дария «торгашом»: при Кире и Камбисе им несли подарки, а Дарий первым установил твёрдую подать. Кипр платил её вместе с Финикией и Сирией — 350 талантов серебра на всех.',
 };
 
@@ -199,6 +205,27 @@ const SRC = {
     [['https://en.wikipedia.org/wiki/Publicani', 'Wikipedia: Publicani'], ['https://en.wikipedia.org/wiki/Roman_Cyprus', 'Wikipedia: Roman Cyprus']]],
   apollonius: [`<b>Аполлоний Китийский</b> (I в. до н. э.): комментарий к «О суставах» Гиппократа в трёх книгах, со скамьёй Гиппократа; иллюстрированный список —
     Флоренция, Библиотека Лауренциана (Plut. 74.7, X в.).`, [['https://en.wikipedia.org/wiki/Apollonius_of_Citium', 'Wikipedia: Apollonius of Citium']]],
+  kourionbaths: [`<b>Бани у святилища Аполлона в Курионе</b> (построены, вероятно, до конца II в. н. э.; раскопки Пенсильванского университета): топка выложена
+    огнеупорным кирпичом, потолок — черепицей, и кирпич, и черепица — с местной мастерской; горячий пол над подпольной топкой (гипокаустом) держат столбики из огнеупорного кирпича на известковом растворе.
+    Большое строительство в святилище пришлось на правление Траяна (98–117), может быть — после землетрясения 76–77 гг.`,
+    [['https://penn.museum/documents/publications/bulletin/14-4/kourion_apollo_baths.pdf', 'Penn Museum Bulletin 14-4: Kourion, the Apollo Baths']]],
+  romconcrete: [`<b>Римский бетон</b> (opus caementicium) — известковый раствор с вулканическим пеплом (пуццоланой) и щебнем; из него отлит купол Пантеона.`,
+    [['https://en.wikipedia.org/wiki/Roman_concrete', 'Wikipedia: Roman concrete']]],
+  acts13: [`<b>Деяния апостолов, 13, 4–12.</b> Варнава и Савл (Павел) с Иоанном Марком приплывают в Саламин, проповедуют в синагогах, проходят
+    весь остров до Пафоса; там уверовал проконсул Сергий Павел. Варнава — «родом киприянин» (4, 36).`, [['https://en.wikipedia.org/wiki/Sergius_Paulus', 'Wikipedia: Sergius Paulus']]],
+  lazarus890: [`<b>Гробница Лазаря.</b> Найдена в 890 г. с надписью «Лазарь четверодневный, друг Христов» (в пересказах надпись звучит по-разному); около 898 г.
+    Лев VI перенёс мощи в Константинополь, а над гробницей построил церковь (конец IX — начало X в.); в 1972 г. под алтарём нашли мраморный саркофаг с частью мощей.
+    По Константинопольскому синаксарю (XII в.), епископом Лазаря поставил апостол Пётр, а не Павел и Варнава.`,
+    [['https://en.wikipedia.org/wiki/Church_of_Saint_Lazarus,_Larnaca', 'Wikipedia: Church of Saint Lazarus, Larnaca'],
+      ['https://visitcyprus.com/wp-content/uploads/2016/03/St_Lazarus_afigisi_en.pdf', 'Visit Cyprus: St. Lazarus Church']]],
+  lazsat: [`<b>Лазарева суббота</b> — суббота перед Вербным воскресеньем, за восемь дней до Пасхи: в Ларнаке икону святого Лазаря несут крестным ходом по улицам.
+    По старому обычаю мальчик в венках «воскресал», когда епископ читал «Лазарь, иди вон!», а дети с пальмовыми ветвями (βάγια) пели «лазаревы» песни.
+    В игре праздник — раз в 160 часов.`,
+    [['https://en.wikipedia.org/wiki/Church_of_Saint_Lazarus,_Larnaca', 'Wikipedia: Church of Saint Lazarus, Larnaca'],
+      ['https://visitcyprus.com/wp-content/uploads/2016/03/St_Lazarus_afigisi_en.pdf', 'Visit Cyprus: St. Lazarus Church']]],
+  liturgy: [`<b>Литургия</b> (λειτουργία, «общее дело»): в греческих городах — служба богатого гражданина на благо всех (${pl('t:choregia', 'хорегия')} — тоже литургия),
+    у христиан — служение Богу. Перед путешествием на Кипр, по Деяниям (13, 2), учители Антиохии «служили Господу и постились» — λειτουργούντων.`,
+    [['https://en.wikipedia.org/wiki/Liturgy', 'Wikipedia: Liturgy']]],
   paxrom: [`<b>Pax Romana</b> — около 27 г. до н. э. — 180 г. н. э.; mare nostrum — «наше море», римское название Средиземного.`,
     [['https://en.wikipedia.org/wiki/Pax_Romana', 'Wikipedia: Pax Romana'], ['https://en.wikipedia.org/wiki/Mare_Nostrum', 'Wikipedia: Mare Nostrum']]],
   genetrix: [`<b>Венера Прародительница</b> — храм на форуме Цезаря (46 г. до н. э.); Юлии вели род от Энея, сына Венеры. Пафос — Sebaste (Августа) Claudia Flavia.`,
@@ -273,7 +300,10 @@ const SOURCES = {
   't:pax': ['paxrom', 'mercuralia'],
   't:genetrix': ['genetrix'],
   'b:sp_paphia': ['tacitus2'],
-  'a:religion': ['aphrodisia', 'chalceia', 'thalysia', 'mercuralia'],
+  't:firedbrick': ['kourionbaths', 'romconcrete'],
+  't:christians': ['acts13', 'lazarus890'],
+  'b:sp_lazarus': ['lazarus890', 'lazsat'],
+  'a:religion': ['aphrodisia', 'chalceia', 'thalysia', 'mercuralia', 'liturgy', 'lazsat'],
 };
 const sourcesHtml = id => {
   const list = (SOURCES[id] || []).map(k => SRC[k]).filter(Boolean);
@@ -633,7 +663,8 @@ const PEDIA_ARTICLES = [
     <p class="story">Пифос в человеческий рост вмещал сотни литров зерна или масла. Богатство дома мерили не монетами — их ещё нет, — а полными сосудами.</p>
     <p>Каждый ресурс хранится отдельно, но предел у всех общий: ${BALANCE.baseStorage} без построек.
     ${pl('b:storehouse', 'Склад')} добавляет ${BUILDINGS.storehouse.storage} на 1-м уровне и больше с каждым уровнем — как выпуск, а с 10-го резче
-    (на чётных ×${BALANCE.storeGrowth[10]}, на нечётных ×${BALANCE.storeGrowth[11]}); Зернохранилища, Тёсаная кладка,
+    (за ресурсный уровень ×${BALANCE.storeGrowth.res}, за уровень за Логос ×${BALANCE.storeGrowth.wisdom}), а в Римском Кипре после знания
+    ${pl('t:firedbrick', '«' + Cat.tech.firedbrick.name + '»')} поднимаются до ${BUILDINGS.storehouse.maxLevelTech.firedbrick}-го уровня; Зернохранилища, Тёсаная кладка,
     Циклопические стены, Дворец Аласии и ${pl('b:sp_amathus', 'Каменная ваза Амафунта')} увеличивают вместимость ещё.</p>
     <p>Когда склад полон, полоска под ресурсом краснеет и он дальше не копится. <b>Цена, которая больше вместимости,
     недоступна вовсе</b> — перед большими целями сначала поднимите вместимость.</p>
@@ -656,15 +687,15 @@ const PEDIA_ARTICLES = [
     <h4>Каждый уровень умножает выпуск</h4>
     <p>Новый уровень не прибавляет, а <b>умножает</b>: выпуск здания, места в доме, вместимость склада. Множитель зависит от того, чем платите.</p>
     <table class="pt"><tr><th>Уровни</th><th>Платите</th><th>Рост к прошлому уровню</th></tr>
-      <tr><td>2, 4, 6, 8, 10, 11, 13, 14</td><td>ресурсами; с ${BALANCE.goodsFromLevel}-го — ещё и товарами (после «Финикийцев» — серебром), с ${BALANCE.copperFromLevel}-го — медью, на ${BALANCE.bronzeFromLevel}-м — бронзой, с ${BALANCE.ironFromLevel}-го — железом, с ${BALANCE.coinFromLevel}-го — ещё и монетами (сначала знание ${pl('t:' + BALANCE.coinTech, '«' + Cat.tech[BALANCE.coinTech].name + '»')})</td><td><b>×${BALANCE.levelGrowth}</b></td></tr>
+      <tr><td>2, 4, 6, 8, 10, 11, 13, 14, 16, 17</td><td>ресурсами; с ${BALANCE.goodsFromLevel}-го — ещё и товарами (после «Финикийцев» — серебром), с ${BALANCE.copperFromLevel}-го — медью, на ${BALANCE.bronzeFromLevel}-м — бронзой, с ${BALANCE.ironFromLevel}-го — железом, с ${BALANCE.coinFromLevel}-го — ещё и монетами (сначала знание ${pl('t:' + BALANCE.coinTech, '«' + Cat.tech[BALANCE.coinTech].name + '»')})</td><td><b>×${BALANCE.levelGrowth}</b></td></tr>
       <tr class="lv-logos"><td>3 и 7</td><td>Логосом: всего ${w3.logos} и ${w7.logos} λ</td><td><b>×${w3.growth}</b></td></tr>
-      <tr class="lv-logos"><td>5, 9, 12 и 15</td><td>Логосом: своя цена у каждого здания — 5-й стоит одну «базу», 9-й — ${w9.lp}, 12-й — ${w12.lp}, 15-й — ${w15.lp}; на каждом — новый облик</td><td><b>×${w5.growth}</b></td></tr></table>
+      <tr class="lv-logos"><td>5, 9, 12, 15 и 18</td><td>Логосом: своя цена у каждого здания — 5-й стоит одну «базу», 9-й — ${w9.lp}, 12-й — ${w12.lp}, 15-й — ${w15.lp}, 18-й — ${BALANCE.wisdomLevels[18].lp}; на каждом — новый облик</td><td><b>×${w5.growth}</b></td></tr></table>
     <p>Множители перемножаются: 5-й уровень — ${BALANCE.levelGrowth} × ${w3.growth} × ${BALANCE.levelGrowth} × ${w5.growth} ≈ <b>×${num(Game.levelMult(5))}</b> к первому,
     ${maxL}-й — <b>×${num(Game.levelMult(maxL), 1)}</b>.</p>
     <p>Цена ресурсами растёт в ${BALANCE.upCostGrowth} раза с каждым уровнем, а выпуск — медленнее. Уровни за Логос ресурсов не просят
     и растят сильнее — это главная награда за учёбу в городе.</p>
     <ul>
-      <li>Предел: ${Cat.epochs[0].maxLevel}-й уровень в медно-каменном веке, ${Cat.epochs[1].maxLevel}-й — в бронзовом, ${Cat.epochs[2].maxLevel}-й — в железном, ${Cat.epochs[3].maxLevel}-й — в эллинском Кипре.</li>
+      <li>Предел: ${Cat.epochs[0].maxLevel}-й уровень в медно-каменном веке, ${Cat.epochs[1].maxLevel}-й — в бронзовом, ${Cat.epochs[2].maxLevel}-й — в железном, ${Cat.epochs[3].maxLevel}-й — в эллинском Кипре. В Римском Кипре выше поднимаются пока только ${pl('b:storehouse', 'склады')} — до ${BUILDINGS.storehouse.maxLevelTech.firedbrick}-го, после знания ${pl('t:firedbrick', '«' + Cat.tech.firedbrick.name + '»')}.</li>
       <li>${pl('b:storehouse', 'Склады')} с ${SG.from}-го уровня растут резче: за ресурсный уровень ×${SG.res}, за уровень за Логос ×${SG.wisdom} — под большие цены поздних эпох.</li>
       <li>На каждом уровне за Логос зданию нужен ещё один работник (жилищам и складам работники не нужны).</li>
       <li>Новое здание того же типа тоже дорожает: каждое следующее в ${BALANCE.buildCostGrowth} раза.</li>
@@ -1196,13 +1227,13 @@ const PediaBook = {
       ${TIPS[type] ? `<p class="tip">${TIPS[type]}</p>` : ''}
       <table class="pt"><tr><td>Где строить</td><td>${terrain}</td></tr>
         ${prod ? `<tr><td>Выпуск на 1-м уровне</td><td>${prod}</td></tr>` : ''}
-        ${B.trade ? `<tr><td>Сверх работы</td><td>${Object.entries(B.trade.in).map(([k, v]) => `${ri(k)} −${v}/с`).concat(Object.entries(B.trade.out).map(([k, v]) => `${ri(k)} +${v}/с`)).join(' → ')}
+        ${B.trade ? `<tr><td>Сверх работы</td><td>${Object.entries(Game.refTrade(type)).map(([k, v]) => `${ri(k)} ${v < 0 ? '−' + -v : '+' + v}/с`).join(' → ')}
           (после ${pl('t:' + B.trade.tech, '«' + Cat.tech[B.trade.tech].name + '»')}). ${esc(B.tradeNote || '')}.</td></tr>` : ''}
         ${B.max ? `<tr><td>Ограничение</td><td>${[typeof B.max === 'number' ? `не больше ${B.max}` : Object.entries(B.max).map(([e, n]) => `с эпохи «${Cat.epochs[e].name}» — не больше ${n}`).join('; '), ...Object.entries(BUILDINGS[type].maxTech || {}).map(([t, n]) => `после знания ${pl('t:' + t, '«' + Cat.tech[t].name + '»')} — ${n}`)].join('; ')}</td></tr>` : ''}${gone}
         ${names.length > 1 ? `<tr><td>Облик</td><td>${names.join('; ')}</td></tr>` : ''}</table>${req}
       <h4>Уровни</h4>
       <table class="pt levels"><tr><th>Ур.</th><th>${label}</th><th>Рост</th>${workers ? '<th>Работники</th>' : ''}<th>Цена</th></tr>${rows}</table>
-      <p class="dim">${B.epoch === 0 ? `Уровни выше ${Cat.epochs[0].maxLevel}-го — с бронзового века. ` : ''}${B.epoch <= 1 ? `Выше ${Cat.epochs[1].maxLevel}-го — с железного. ` : ''}${B.epoch <= 2 ? `Выше ${Cat.epochs[2].maxLevel}-го — в эллинском Кипре. ` : ''}${B.logosBonus ? `Рост — на сколько процентных пунктов бонус больше, чем на прошлом уровне (+${Math.round(B.logosBonus * 100)}% → +${Math.round((B.logosBonus + B.logosBonusPerLevel) * 100)}% → …).` : 'Рост — во сколько раз больше, чем на прошлом уровне.'} Без бонусов. ${pl('a:upgrade', 'Как устроены улучшения')}.</p>
+      <p class="dim">${B.epoch === 0 ? `Уровни выше ${Cat.epochs[0].maxLevel}-го — с бронзового века. ` : ''}${B.epoch <= 1 ? `Выше ${Cat.epochs[1].maxLevel}-го — с железного. ` : ''}${B.epoch <= 2 ? `Выше ${Cat.epochs[2].maxLevel}-го — в эллинском Кипре. ` : ''}${Object.entries(B.maxLevelTech || {}).map(([t, L]) => `До ${L}-го — после знания ${pl('t:' + t, '«' + Cat.tech[t].name + '»')} (${Cat.epochs[TECH_BY_ID[t].epoch].name}). `).join('')}${B.logosBonus ? `Рост — на сколько процентных пунктов бонус больше, чем на прошлом уровне (+${Math.round(B.logosBonus * 100)}% → +${Math.round((B.logosBonus + B.logosBonusPerLevel) * 100)}% → …).` : 'Рост — во сколько раз больше, чем на прошлом уровне.'} Без бонусов. ${pl('a:upgrade', 'Как устроены улучшения')}.</p>
       <h4>История</h4><p class="lore">${B.lore}</p>`;
   },
 

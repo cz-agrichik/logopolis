@@ -33,7 +33,7 @@ const ROOT = path.join(__dirname, '..', '..');
       // 2. уровни зданий
       for (const type of Object.keys(BUILDINGS).filter(t => !BUILDINGS[t].special)) {
         const B = BUILDINGS[type], rows = [...body('b:' + type).querySelectorAll('table.levels tr')].slice(1);
-        if (rows.length !== Game.topLevel()) bad.push(`${type}: строк уровней ${rows.length}, а уровней ${Game.topLevel()}`);
+        if (rows.length !== Game.topLevel(type)) bad.push(`${type}: строк уровней ${rows.length}, а уровней ${Game.topLevel(type)}`);
         rows.forEach(tr => {
           const td = [...tr.children].map(x => x.textContent.trim()), L = +td[0];
           if (L < 2) return;

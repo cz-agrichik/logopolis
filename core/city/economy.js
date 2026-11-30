@@ -99,6 +99,8 @@ Object.assign(Game, {
   wisdomCount(L) { return Object.keys(BALANCE.wisdomLevels).filter(l => +l <= L).length; },
   /** Во сколько раз растёт выпуск при переходе на уровень L. */
   levelStep(L) { return (BALANCE.wisdomLevels[L] || {}).growth || BALANCE.levelGrowth; },
+  /** То же для здания type: склад с 10-го уровня растёт резче (storeMult). */
+  levelStepOf(type, L) { return BUILDINGS[type].storage ? this.storeMult(L) / this.storeMult(L - 1) : this.levelStep(L); },
   workersOf(b) {
     const B = BUILDINGS[b.type];
     if (!B.workers || this.obsoleteType(b.type)) return 0;   // устаревшее здание стоит — работники свободны
@@ -134,9 +136,14 @@ Object.assign(Game, {
     const T = BUILDINGS[type].trade;
     if (!T || this.obsoleteType(type) || (T.tech && !this.hasTech(T.tech))) return null;
     const out = {};
-    for (const [k, v] of Object.entries(T.in)) out[k] = -v;
-    for (const [k, v] of Object.entries(T.out)) out[k] = v;
-    return out;
+    for (const [k, v] of Object.entries(T.in)) { if (this.retiredRes(k)) return null; out[k] = -v; }   // сырьё ушло — линия стоит
+    for (const [k0, v] of Object.entries(T.out)) {   // ушедший выход — преемником по курсу (каменоломня после «Обожжённого кирпича» — кирпичом)
+      const r = this.retiredRes(k0);
+      if (r && !r.prodToo) continue;
+      const [k, rate] = this.liveRate(k0);
+      out[k] = (out[k] || 0) + v * rate;
+    }
+    return Object.values(out).some(v => v > 0) ? out : null;
   },
   /** Торговая линия здания в секунду: тратит сырьё, только если оно есть — основная работа здания от неё не зависит.
    *  Две породы линий:
@@ -368,15 +375,19 @@ Object.assign(Game, {
     }
     return out;
   },
-  /** «Сбор припасов» сейчас дал бы (до складов): столько секунд выпуска зданий, зерна, дерева и камня — не меньше минимума. */
+  /** «Сбор припасов» сейчас дал бы (до складов): столько секунд выпуска зданий, зерна, дерева и камня (после «Обожжённого кирпича» —
+   *  кирпичей) — не меньше минимума. */
   suppliesNow() {
-    const g = this.grossRates(), out = {};
+    const g = this.grossRates(), out = {}, basic = this.basicRes();
     for (const k of RES_KEYS) {
       out[k] = g[k] * this.suppliesSec();
-      if (['food', 'wood', 'stone'].includes(k)) out[k] = Math.max(out[k], 30 * (1 + this.state.epoch));
+      if (basic.includes(k)) out[k] = Math.max(out[k], 30 * (1 + this.state.epoch));
     }
     return out;
   },
+  /** Ресурсы, которые есть всегда (их собирают руками, а козы и «Сбор припасов» дают не меньше минимума): зерно, дерево, камень —
+   *  ушедшие заменены преемниками (камень → кирпич). */
+  basicRes() { return ['food', 'wood', 'stone'].map(k => this.liveKey(k)); },
 
   /** Идёт время: благословения и перерывы обрядов истекают (без выпуска). */
   passTime(dt) {

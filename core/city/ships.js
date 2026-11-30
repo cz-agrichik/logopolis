@@ -22,10 +22,10 @@ Object.assign(Game, {
     return { every: Math.max(60, Math.min(S.every, w.every || Infinity) - (w.faster || 0)), deals: S.deals + (w.deals || 0), choice: Math.min(S.packs.length, 1 + (w.choice || 0)),
       buy: w.buy ? { silver: Math.min(S.buy.silver, w.buy) } : S.buy };
   },
-  /** Все грузы стоянки: [{ pack, want }] — первый и те, что на выбор. */
+  /** Все грузы стоянки: [{ pack, want }] — первый и те, что на выбор. Ресурс, ушедший, пока корабль стоял (камень → кирпич), — преемником. */
   shipOffers(ship = this.state.ship) {
     if (!ship) return [];
-    return [{ pack: ship.pack, want: ship.want }, ...(ship.alts || (ship.alt ? [ship.alt] : []))];
+    return [{ pack: ship.pack, want: ship.want }, ...(ship.alts || (ship.alt ? [ship.alt] : []))].map(o => ({ pack: o.pack, want: this.liveCost(o.want) }));
   },
   nextShipIn() { return this.shipRules().every; },
 

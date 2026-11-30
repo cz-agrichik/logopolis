@@ -28,7 +28,8 @@ const NOTES = require('./notes.js');
       if (!B || B.special) continue;
       const where = {}, name = {};
       for (let e = B.epoch; e < open; e++) {
-        const L = Looks.looks(type, e), max = EPOCHS[e].maxLevel;
+        // предел эпохи — или выше, если знание этой эпохи поднимает здание (склады после «Обожжённого кирпича» — до 18-го)
+        const L = Looks.looks(type, e), max = Math.max(EPOCHS[e].maxLevel, ...Object.entries(B.maxLevelTech || {}).filter(([t]) => TECH_BY_ID[t].epoch <= e).map(([, n]) => n));
         L.forEach((x, i) => {
           if (x.from > max) return;
           const to = Math.min(max, L[i + 1] ? L[i + 1].from - 1 : max), span = x.from === to ? `${x.from}` : `${x.from}–${to}`;

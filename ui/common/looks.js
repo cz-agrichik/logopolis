@@ -26,24 +26,26 @@ const Looks = {
    * В эллинском Кипре верх снова сдвигается: 12 — эллинский базовый, 15 — эллинский нарядный;
    *   железный облик остаётся на 9-м (у здания железного века — 9-й и 5-й). Облик меняется на уровнях мудрости (за λ).
    * Пара «нарядный + базовый рядом» — только на 5-м и 9-м уровнях (в своей эпохе); на 12-м и 15-м — один рисунок.
+   * В Римском Кипре 18-й (пока только у складов, после «Обожжённого кирпича») — эллинская пара: рисунок 15-го впереди, 12-го позади.
    * Нет рисунков следующей эпохи (козий загон уходит с «Виноградарством») — остаётся лучший прошлый облик.
    */
   looks(type, epoch = Game.state.epoch) {
     const B = BUILDINGS[type], p = this.ART[type], k = i => p + i, has = i => Art.has(k(i));
     const L = (from, icons, form) => ({ from, icons: icons.map(k), form });
+    const rome = (a, b) => epoch >= 4 ? [L(18, [b, a], 3)] : [];   // 18-й: рисунок 15-го (b) впереди, 12-го (a) позади
     if (B.epoch === 0) {
       const out = [L(1, [0], 0), L(3, [1], 0)];
       if (epoch === 0) return out.concat(L(5, [1, 0], 0));
       out.push(L(5, [2], 1), L(7, [3], 1));
-      if (epoch >= 3 && has(6)) return out.concat(L(9, [4], 2), L(12, [6], 3), L(15, [7], 3));
+      if (epoch >= 3 && has(6)) return out.concat(L(9, [4], 2), L(12, [6], 3), L(15, [7], 3), ...rome(6, 7));
       return out.concat(epoch >= 2 && has(4) ? [L(9, [4], 2), L(12, [5], 2)] : [L(9, [3, 2], 1)]);
     }
     if (B.epoch === 1) {
       const out = [L(1, [0], 1), L(3, [1], 1), L(5, [1, 0], 1), L(7, [2], 1)];
-      if (epoch >= 3 && has(5)) return out.concat(L(9, [3], 2), L(12, [5], 3), L(15, [6], 3));
+      if (epoch >= 3 && has(5)) return out.concat(L(9, [3], 2), L(12, [5], 3), L(15, [6], 3), ...rome(5, 6));
       return out.concat(epoch >= 2 && has(3) ? [L(9, [3], 2), L(12, [4], 2)] : [L(9, [2, 1], 1)]);
     }
-    if (epoch >= 3 && has(3)) return [L(1, [0], 2), L(5, [1], 2), L(9, [2], 2), L(12, [3], 3), L(15, [4], 3)];
+    if (epoch >= 3 && has(3)) return [L(1, [0], 2), L(5, [1], 2), L(9, [2], 2), L(12, [3], 3), L(15, [4], 3), ...rome(3, 4)];
     return [L(1, [0], 2), L(5, [1], 2), L(9, [2], 2)];
   },
   /** Облик здания на уровне: { from, icons, form }. */
@@ -83,11 +85,12 @@ const Looks = {
   },
 
   /** Описание обряда с числами, которые растут с эпохами ({min}, {supply}, {floor} в тексте);
-   *  part — 'lore' (рассказ) или 'fx' (что даёт), без него — целиком. */
+   *  part — 'lore' (рассказ) или 'fx' (что даёт), без него — целиком. {res:k} — название ресурса, {gen:k} — «не меньше {floor} …» (камня / кирпичей). */
   riteDesc(R, part) {
-    const m = n => `${n} ${plural(n, 'минуту', 'минуты', 'минут')}`;
-    return String((part ? R[part] : R.desc) || '').replace('{min}', m(Math.round(Game.ritualDur(R) / 60))).replace('{supply}', m(Game.suppliesSec() / 60)).replace('{floor}', 30 * (1 + Game.state.epoch))
-      .replace(/\{res:(\w+)\}/g, (_, k) => Cat.res[Game.liveKey(k)].name.toLowerCase());   // ушедший ресурс — его преемник
+    const m = n => `${n} ${plural(n, 'минуту', 'минуты', 'минут')}`, floor = 30 * (1 + Game.state.epoch);
+    return String((part ? R[part] : R.desc) || '').replace('{min}', m(Math.round(Game.ritualDur(R) / 60))).replace('{supply}', m(Game.suppliesSec() / 60)).replace('{floor}', floor)
+      .replace(/\{res:(\w+)\}/g, (_, k) => Cat.res[Game.liveKey(k)].name.toLowerCase())   // ушедший ресурс — его преемник
+      .replace(/\{gen:(\w+)\}/g, (_, k) => { const x = Cat.res[Game.liveKey(k)]; return x.gen ? plural(floor, ...x.gen) : x.name.toLowerCase(); });
   },
   /** Медальон знания и обряда. */
   techIcon(T) { return Art.svg('t_' + T.id); },

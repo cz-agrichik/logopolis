@@ -67,7 +67,7 @@ const LOG_TEXT = `(() => (Game.state.log || []).map(l => l.msg != null ? l.msg :
 /** Богатое состояние: много зданий обеих эпох, знания, благословения. */
 const RICH_STATE = `(() => {
   const s = Game.state;
-  s.res = Object.fromEntries(RES_KEYS.map((k, i) => [k, 150 + i * 37]));
+  s.res = Object.fromEntries(RES_KEYS.filter(k => k !== 'brick').map((k, i) => [k, 150 + i * 37])); s.res.brick = 0;   // кирпич — только в Римском Кипре
   s.logos = 777; s.logosEarned = 1234; s.pop = 14;
   s.techs = ['cheesemaking', 'carving', 'granary'];
   const plain = Game.map.filter(t => t.t === 'plain' && !t.coast && !Game.buildingAt(t.x, t.y));
@@ -87,7 +87,7 @@ const RICH_STATE = `(() => {
 const BRONZE_STATE = `(() => {
   const s = Game.state;
   s.epoch = 1; s.techs = TECHS.filter(t => t.epoch === 0).map(t => t.id).concat(['smelting', 'seafaring']);
-  s.res = Object.fromEntries(RES_KEYS.map((k, i) => [k, 900 + i * 41]));
+  s.res = Object.fromEntries(RES_KEYS.filter(k => k !== 'brick').map((k, i) => [k, 900 + i * 41])); s.res.brick = 0;   // кирпич — только в Римском Кипре
   s.logos = 2500; s.pop = 40;
   const free = t => !Game.buildingAt(t.x, t.y);
   const plain = Game.map.filter(t => t.t === 'plain' && !t.coast && free(t));

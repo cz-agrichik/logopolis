@@ -8,7 +8,7 @@ Object.assign(Game, {
     const T = TERRAIN[tile.t];
     if (!T || !T.gather) return null;
     const amt = 1 + this.state.epoch;
-    const r = T.gather;
+    const r = this.liveKey(T.gather);   // ушедший ресурс — преемником: холм после «Обожжённого кирпича» даёт кирпич
     this.state.res[r] = Math.min(this.storageCap(), this.state.res[r] + amt);
     const by = this.state.stats.gathered || (this.state.stats.gathered = {});   // сколько чего собрано руками (обучение)
     by[r] = (by[r] || 0) + 1;
@@ -46,7 +46,7 @@ Object.assign(Game, {
   catchGoat() {
     if (!this.goat) return null;
     const s = this.state, fx = this.fx || this.effects(), cap = this.storageCap(fx);
-    const avail = RES_KEYS.filter(k => (this.rates[k] || 0) > 0 || ['food', 'wood', 'stone'].includes(k));
+    const basic = this.basicRes(), avail = RES_KEYS.filter(k => (this.rates[k] || 0) > 0 || basic.includes(k));
     const mult = fx.goats ? 1.6 : 1, minBase = 20 * (1 + s.epoch);
     const gains = [];
     const give = (k, sec, min) => {
@@ -58,7 +58,7 @@ Object.assign(Game, {
       const k = maenad && avail.includes('amphora') ? 'amphora' : avail[Math.floor(Math.random() * avail.length)];   // вакханки несут амфоры
       give(k, 240, minBase * 3);
     } else {
-      avail.forEach(k => give(k, 60, ['food', 'wood', 'stone'].includes(k) ? minBase : 0));
+      avail.forEach(k => give(k, 60, basic.includes(k) ? minBase : 0));
     }
     s.stats.goats++;
     const pos = this.goat;

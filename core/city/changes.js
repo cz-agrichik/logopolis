@@ -21,6 +21,12 @@ Object.assign(Game, {
     while ((r = this.retiredRes(k)) && guard++ < 5) k = r.into;
     return k;
   },
+  /** Ресурс-преемник и курс: [ключ, во сколько раз меньше] — камень после «Обожжённого кирпича» → ['brick', 0.5]. */
+  liveRate(k) {
+    let r, rate = 1, guard = 0;
+    while ((r = this.retiredRes(k)) && guard++ < 5) { rate *= r.rate; k = r.into; }
+    return [k, rate];
+  },
   /** Цена «по-новому»: уходящие ресурсы заменены преемниками по курсу. */
   liveCost(cost) {
     const out = {};
@@ -57,7 +63,7 @@ Object.assign(Game, {
   rebuildInfo(b) {
     const into = this.successorOf(b.type, this.tile(b.x, b.y));
     if (!into) return null;
-    const cost = this.liveCost(BUILDINGS[into].cost);
+    const cost = this.liveCost(this.baseCost(into));
     const reason = this.lackReason(cost, 0);
     return { into, level: b.level, cost, ok: !reason, reason };
   },
@@ -78,7 +84,7 @@ Object.assign(Game, {
     let logos = 0;
     for (let L = 2; L <= b.level; L++) logos += this.upgradeLogos(b.type, L);
     const cost = {};
-    for (const [k, v] of Object.entries(this.liveCost(BUILDINGS[b.type].cost))) cost[k] = Math.floor(v / 2);
+    for (const [k, v] of Object.entries(this.liveCost(this.baseCost(b.type)))) cost[k] = Math.floor(v / 2);
     return { logos, res: cost };
   },
   sell(b) {

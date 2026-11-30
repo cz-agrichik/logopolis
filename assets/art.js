@@ -96,6 +96,10 @@ const Art = (() => {
     <path d="M${x - 2.3} ${y - 15} l2.3 1.4 l2.3 -1.4 M${x - 2.5} ${y - 12} l2.5 1.4 l2.5 -1.4 M${x - 2.1} ${y - 9} l2.1 1.2 l2.1 -1.2" stroke="${C.wheatD}" stroke-width=".8" fill="none"/>`;
   const sheaf =(x, y) => `<g transform="translate(${x} ${y})"><path d="M-5 0 L0 -16 L5 0Z" fill="${C.wheat}" ${st(1.3)}/>
     <path d="M-5 -7 L5 -7" stroke="${C.terra}" stroke-width="2.2"/><path d="M0 -16 l-3 -3 M0 -16 l3 -3 M0 -16 l0 -4" stroke="${C.wheatD}" stroke-width="1.4"/></g>`;
+  // пальмовая ветвь (ваия): изогнутый стебель и листья по обе стороны; flip — зеркально
+  const palmBranch = (x, y, s = 1, flip = false) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">
+      <path d="M0 0 Q-2 -12 6 -22" fill="none" stroke="${C.greenD}" stroke-width="1.7" stroke-linecap="round"/>
+      ${[[0, -4], [-.5, -8], [.2, -12], [2.2, -16], [4.6, -19.6]].map(([px, py]) => `<path d="M${px} ${py} l-5.4 -1.4 M${px} ${py} l5 -3.4" stroke="${C.green}" stroke-width="1.4" stroke-linecap="round"/>`).join('')}</g>`;
   const fence = (y = 44) => `
     <path d="M6 ${y} L58 ${y} M6 ${y + 6} L58 ${y + 6}" stroke="${C.wood}" stroke-width="2.6" stroke-linecap="round"/>
     ${[8, 20, 32, 44, 56].map(x => `<rect x="${x - 1.6}" y="${y - 5}" width="3.2" height="15" rx="1" fill="${C.wood}" ${st(1.2)}/>`).join('')}`;
@@ -1025,6 +1029,14 @@ const Art = (() => {
       <path d="M9 25 q3 -3 6 0 q-3 1 -6 0Z M49 25 q3 -3 6 0 q-3 1 -6 0Z" fill="${C.white}" ${st(.9)}/>
       <path d="M28.6 7.4 A3.6 3.6 0 0 0 35.4 7.4 A3 3 0 0 1 28.6 7.4Z" fill="${C.wheat}" ${st(.8)}/>
       <path d="M32 1.2 L32.9 3.4 L35 4.2 L32.9 5 L32 7.2 L31.1 5 L29 4.2 L31.1 3.4Z" fill="#ffe69a" ${st(.6)}/>`,
+    // Гробница Лазаря в Китионе: высеченный в скале вход, откатный камень, мраморный саркофаг с лампадой и пальмовая ветвь
+    sp_lazarus: shadow(29) + `<path d="M4 55 Q5 22 32 17 Q59 22 60 55Z" fill="${CALC}" ${st(1.6)}/>
+      <path d="M10 38 Q17 33 22 36 M44 27 Q51 26 55 33" stroke="${CALCD}" stroke-width="1.2" fill="none"/>
+      <path d="M22 55 L22 37 Q22 27 32 27 Q42 27 42 37 L42 55Z" fill="${C.dark}" ${st(1.5)}/>
+      <circle cx="50" cy="46" r="8.4" fill="${C.stone}" ${st(1.5)}/><circle cx="50" cy="46" r="4.2" fill="none" stroke="${C.stoneD}" stroke-width="1.2"/>
+      <path d="M13 46 L41 46 L38 42 L16 42Z" fill="#ece7dd" ${st(1.3)}/><rect x="15" y="46" width="24" height="9" fill="${C.white}" ${st(1.5)}/>
+      <path d="M18 50.4 L36 50.4" stroke="#c9c2b4" stroke-width="1.2"/>
+      <path d="M23.4 41.6 Q27 39 30.6 41.6Z" fill="${TER}" ${st(1)}/>` + flame(27, 37, .5) + palmBranch(9, 55, 1),
     // Палеопафос: двор с колоннами, конический камень богини, голуби
     sp_aphrodite: shadow(28) + `
       <rect x="6" y="46" width="52" height="9" fill="${C.stone}" ${st()}/>
@@ -1140,6 +1152,9 @@ const Art = (() => {
     wood: logEnds(30, 42, 1.25) + logEnds(34, 26, 1.1),
     stone: `<path d="M6 52 L10 34 L24 28 L34 36 L32 52Z" fill="${C.stone}" ${st(2)}/>
       <path d="M28 52 L32 30 L46 20 L58 30 L58 52Z" fill="${C.stoneD}" ${st(2)}/>`,
+    // кирпичи: обожжённые, терракотовые — горкой 3-2-1
+    brick: [[5, 44], [23, 44], [41, 44], [14, 32], [32, 32], [23, 20]].map(([x, y]) => `<rect x="${x}" y="${y}" width="18" height="11" rx="1.2" fill="${TER}" ${st(1.8)}/>
+      <path d="M${x + 2.6} ${y + 3} L${x + 15.4} ${y + 3}" stroke="${TERL}" stroke-width="1.5" stroke-linecap="round"/>`).join(''),
     // халлуми: плотный белый брусок с полосками от гриля и листиком мяты
     cheese: `<path d="M6 34 L34 22 L58 32 L30 46Z" fill="#fbf6e6" ${st(2)}/>
       <path d="M6 34 L6 44 L30 56 L30 46Z" fill="#ece1c2" ${st(2)}/>
@@ -1423,6 +1438,15 @@ const Art = (() => {
         <path d="M25 49 L32 51 L39 49 L37 55 L27 55Z" fill="#f4cdd3" ${st(1.4)}/><circle cx="32" cy="45" r="2.2" fill="${C.white}" ${st(.9)}/>
         <path d="M48 7 L49.2 10.4 L52.6 11.6 L49.2 12.8 L48 16.2 L46.8 12.8 L43.4 11.6 L46.8 10.4Z" fill="#ffe69a" ${st(.8)}/>`;
     })(),
+    // Обожжённый кирпич: купол обжиговой печи с огнём в устье, дым и горка готового кирпича
+    t_firedbrick: tdisc + `<path d="M10 48 L10 38 Q10 22 25 22 Q40 22 40 38 L40 48Z" fill="${C.mud}" ${st(1.8)}/>
+      <path d="M14 33 Q18 27 24 26.4 M31 26 Q36 28.4 37 33" stroke="${C.mudD}" stroke-width="1.2" fill="none"/>
+      <path d="M18 48 L18 41 Q18 35 25 35 Q32 35 32 41 L32 48Z" fill="${C.dark}" ${st(1.4)}/>` + flame(25, 44, .8) + smoke(25, 21) +
+      [[37, 42], [46, 42], [41.5, 36]].map(([x, y]) => `<rect x="${x}" y="${y}" width="9" height="6" rx=".6" fill="${TER}" ${st(1.1)}/>`).join('') +
+      `<path d="M10 48 L54 48" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>`,
+    // Первые христиане: рыба — тайный знак ранних христиан (ἰχθύς) — и свиток посланий
+    t_christians: tdisc + `<path d="M43 27 L54 19 L54 35Z" fill="${C.sky}" ${st(1.6)}/><path d="M11 27 Q27 11 46 27 Q27 43 11 27Z" fill="${C.sky}" ${st(1.8)}/>
+      <path d="M30 18.6 Q34 27 30 35.4" fill="none" stroke="${C.water}" stroke-width="1.2"/><circle cx="18.6" cy="25.4" r="1.6" fill="${O}"/>` + scroll(32, 46, .95),
     // Стадион Куриона (знание пока спрятано — ждёт бонуса и названия): беговая дорожка с одним скруглённым концом, ряды скамей и оливковая ветвь — масло атлетов и наград
     t_kourion: tdisc + `<path d="M9 22 L36 22 A12 12 0 0 1 36 46 L9 46Z" fill="${CALC}" ${st(1.6)}/>
       <path d="M9 25 L36 25 A9 9 0 0 1 36 43 L9 43" fill="none" stroke="${CALCD}" stroke-width="1"/>
@@ -1503,6 +1527,17 @@ const Art = (() => {
       <path d="M32 51 C24 47 24 43 32 39 C40 35 40 31 32 27 C27 24.4 27.4 22.4 30 21.8 M32 51 C40 47 40 43 32 39 C24 35 24 31 32 27 C37 24.4 36.6 22.4 34 21.8" fill="none" stroke="${C.green}" stroke-width="2.2" stroke-linecap="round"/>
       <circle cx="29.6" cy="22" r="1.5" fill="${C.green}"/><circle cx="34.4" cy="22" r="1.5" fill="${C.green}"/>
       ${[[14, 34], [50, 37], [18, 46], [46.6, 48]].map(([x, y]) => `<path d="M${x} ${y} q-2.6 4.4 0 6.2 q2.6 -1.8 0 -6.2Z" fill="${C.sky}" ${st(.6)}/>`).join('')}`,
+    // Литургия: глиняная лампа с лучами, раскрытый свиток посланий и золотая чаша — общее служение ночью
+    r_liturgy: rdisc + `${[-60, -30, 0, 30, 60].map(a => { const r = (a - 90) * Math.PI / 180; return `<path d="M${(32 + Math.cos(r) * 8).toFixed(1)} ${(19 + Math.sin(r) * 8).toFixed(1)} L${(32 + Math.cos(r) * 12).toFixed(1)} ${(19 + Math.sin(r) * 12).toFixed(1)}" stroke="#ffe69a" stroke-width="1.4" stroke-linecap="round"/>`; }).join('')}
+      <path d="M25 25 Q32 20.6 39 25 L37 27.6 L27 27.6Z" fill="${TER}" ${st(1.1)}/>` + flame(32, 20, .7) + scroll(22, 42, 1.15) +
+      `<path d="M38 31 L54 31 Q53 40 46 42 Q39 40 38 31Z" fill="${C.wheat}" ${st(1.5)}/><path d="M39.4 33 L52.6 33" stroke="${WINE}" stroke-width="2.4"/>
+      <path d="M46 42 L46 47" stroke="${C.wheatD}" stroke-width="2.6"/><path d="M41.4 48.6 L50.6 48.6" stroke="${C.wheat}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M46 42 L46 47 M41.4 48.6 L50.6 48.6" fill="none" ${st(.6)}/>`,
+    // Лазарева суббота: свет из открытой гробницы и пальмовые ветви — ваия
+    r_lazarus: rdisc + `${[-70, -40, -10, 20, 50].map(a => { const r = (a - 90) * Math.PI / 180; return `<path d="M${(32 + Math.cos(r) * 15).toFixed(1)} ${(35 + Math.sin(r) * 15).toFixed(1)} L${(32 + Math.cos(r) * 21).toFixed(1)} ${(35 + Math.sin(r) * 21).toFixed(1)}" stroke="#ffe69a" stroke-width="1.6" stroke-linecap="round"/>`; }).join('')}
+      <path d="M19 48 L19 33 Q19 21 32 21 Q45 21 45 33 L45 48Z" fill="${CALC}" ${st(1.6)}/>
+      <path d="M25 48 L25 35 Q25 28 32 28 Q39 28 39 35 L39 48Z" fill="#ffe69a" ${st(1.3)}/>
+      <path d="M14 48 L50 48" stroke="${CALCD}" stroke-width="1.6" stroke-linecap="round"/>` + palmBranch(17, 55, 1.05) + palmBranch(47, 55, 1.05, true),
   };
 
   const ALL = Object.assign({}, B, S, T, M);

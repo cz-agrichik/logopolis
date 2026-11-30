@@ -5,12 +5,19 @@
 
 Object.assign(Game, {
   // ---------- стоимость ----------
+  /** Цена постройки здания без наценки за количество: своя — или та, что дало знание (costTech), ещё без пересчёта ушедших ресурсов. */
+  baseCost(type) {
+    const B = BUILDINGS[type];
+    let cost = B.cost || {};
+    for (const [t, c] of Object.entries(B.costTech || {})) if (this.hasTech(t)) cost = c;
+    return cost;
+  },
   buildCost(type) {
     const B = BUILDINGS[type];
     const own = this.state.buildings.filter(b => b.type === type && !b.from).length;   // бывшие чудеса — подарок, цену не поднимают
     const mult = B.special ? 1 : Math.pow(BALANCE.buildCostGrowth, own);
     const cost = {};
-    for (const [k, v] of Object.entries(B.cost || {})) cost[k] = Math.ceil(v * mult);
+    for (const [k, v] of Object.entries(this.baseCost(type))) cost[k] = Math.ceil(v * mult);
     return this.liveCost(cost);
   },
   canAfford(cost, logos = 0) {
@@ -131,7 +138,7 @@ Object.assign(Game, {
     if (this.needsLogos(target)) return { cost: {}, logos: this.upgradeLogos(type, target) };   // λ-уровень: только λ
     const k = BALANCE.upCostBase * Math.pow(BALANCE.upCostGrowth, target - 2);   // ×upCostGrowth (1.65) за каждый уровень
     const cost = {};
-    for (const [r, v] of Object.entries(B.cost)) cost[r] = Math.ceil(v * k);
+    for (const [r, v] of Object.entries(this.baseCost(type))) cost[r] = Math.ceil(v * k);
     if (target >= BALANCE.goodsFromLevel) cost.goods = (cost.goods || 0) + Math.ceil(15 * Math.pow(BALANCE.upCostGrowth, target - BALANCE.goodsFromLevel));
     if (target >= BALANCE.copperFromLevel) cost.copper = (cost.copper || 0) + Math.ceil(15 * Math.pow(BALANCE.upCostGrowth, target - BALANCE.copperFromLevel));
     if (target >= BALANCE.bronzeFromLevel && target < BALANCE.ironFromLevel) cost.bronze = (cost.bronze || 0) + Math.ceil(8 * Math.pow(BALANCE.upCostGrowth, target - BALANCE.bronzeFromLevel));
@@ -139,7 +146,7 @@ Object.assign(Game, {
     if (target >= BALANCE.coinFromLevel) cost.silver = (cost.silver || 0) + Math.ceil(60 * Math.pow(BALANCE.upCostGrowth, target - BALANCE.coinFromLevel));
     return { cost: this.liveCost(cost), logos: this.upgradeLogos(type, target) };
   },
-  /** λ нужен только на «уровнях за Логос»: 3, 5, 7, 9, 12, 15 (BALANCE.wisdomLevels). */
+  /** λ нужен только на «уровнях за Логос»: 3, 5, 7, 9, 12, 15, 18 (BALANCE.wisdomLevels). */
   needsLogos(target) { return !!BALANCE.wisdomLevels[target]; },
   /** Символический уровень мудрости (3-й, 7-й) — одна маленькая цена для всех. */
   symbolicLevel(target) { const w = BALANCE.wisdomLevels[target]; return !!(w && w.logos); },
@@ -153,8 +160,11 @@ Object.assign(Game, {
   upgradeInfo(b) {
     const B = BUILDINGS[b.type];
     if (B.special || this.obsoleteType(b.type) || this.sunsetType(b.type)) return null;   // устаревшее и доживающее не улучшают — перестраивают или продают
-    const target = b.level + 1, maxL = this.maxLevel();
+    const target = b.level + 1, maxL = this.maxLevel(b.type);
     if (target > maxL) {
+      // выше предела здание поднимет знание этой эпохи (склады — «Обожжённый кирпич»)
+      const more = Object.keys(B.maxLevelTech || {}).find(t => B.maxLevelTech[t] >= target && !this.hasTech(t) && TECH_BY_ID[t].epoch <= this.state.epoch);
+      if (more) return { capped: true, target, reason: { code: 'needTech', tech: more } };
       const nextE = EPOCHS.findIndex(e => e.maxLevel > maxL);
       return { capped: true, target, reason: { code: 'levelCap', max: maxL, next: nextE > 0 ? nextE : null, nextMax: nextE > 0 ? EPOCHS[nextE].maxLevel : null } };
     }

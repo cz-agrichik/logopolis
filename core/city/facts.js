@@ -7,8 +7,8 @@
 // ============================================================
 
 Object.assign(Game, {
-  /** Самый высокий уровень зданий во всех открытых эпохах. */
-  topLevel() { return Math.max(...EPOCHS.map(E => E.maxLevel || 0)); },
+  /** Самый высокий уровень зданий во всех открытых эпохах (с type — и с его знаниями maxLevelTech: склады до 18-го). */
+  topLevel(type) { return Math.max(...EPOCHS.map(E => E.maxLevel || 0), ...Object.values((type && BUILDINGS[type].maxLevelTech) || {})); },
 
   /** Выпуск здания на 1-м уровне «сейчас»: ушедший ресурс заменён преемником (товары → серебро);
    *  знания-условия (prodTech) не учитываются — справка показывает, что здание умеет. */
@@ -19,6 +19,16 @@ Object.assign(Game, {
       if (!r) out[k0] = (out[k0] || 0) + v0;
       else if (v0 > 0 && r.prodToo) out[r.into] = (out[r.into] || 0) + Math.round(v0 * r.rate * 1000) / 1000;
     }
+    return out;
+  },
+
+  /** Торговая линия здания «сейчас» (как refProd: ушедший выход — преемником), без условия-знания: { ресурс: в секунду } или null. */
+  refTrade(type) {
+    const T = BUILDINGS[type].trade;
+    if (!T) return null;
+    const out = {};
+    for (const [k, v] of Object.entries(T.in)) out[k] = -v;
+    for (const [k0, v] of Object.entries(T.out)) { const r = this.retiredRes(k0); if (r && !r.prodToo) continue; const [k, rate] = this.liveRate(k0); out[k] = (out[k] || 0) + Math.round(v * rate * 1000) / 1000; }
     return out;
   },
 
@@ -51,11 +61,11 @@ Object.assign(Game, {
     const ep = this.state.epoch, from = [], to = [];
     for (const [type, B] of Object.entries(BUILDINGS)) {
       const old = !B.special && this.obsoleteType(type);
-      const P = old || B.special ? {} : this.refProd(type), cost = this.liveCost(B.cost);
+      const P = old || B.special ? {} : this.refProd(type), cost = this.liveCost(B.special ? B.cost : this.baseCost(type)), TR = old ? null : this.refTrade(type);
       if (P[k] > 0) from.push({ type, via: 'prod' });
       if (P[k] < 0) to.push({ kind: 'building', type, via: 'input' });
       if (B.trade && !old && B.trade.in[k]) to.push({ kind: 'building', type, via: 'trade', tech: B.trade.tech });
-      if (B.trade && !old && B.trade.out[k]) from.push({ type, via: 'trade', tech: B.trade.tech });
+      if (TR && TR[k] > 0) from.push({ type, via: 'trade', tech: B.trade.tech });
       if (cost[k] && !old && !(B.special && B.epoch < ep)) to.push({ kind: 'building', type, via: 'cost' });
     }
     // знания: и путь «с умом», и «через силу» (labor: true — ресурс нужен только «через силу», как папирус у Симпосия)
@@ -67,8 +77,8 @@ Object.assign(Game, {
     const gone = this.resourceGone(k);
     return {
       from, to, gone,
-      gather: Object.keys(TERRAIN).filter(t => TERRAIN[t].gather === k),
-      goats: ['food', 'wood', 'stone', 'cheese', 'goods'].includes(k) && !this.retiredRes(k),
+      gather: Object.keys(TERRAIN).filter(t => TERRAIN[t].gather && this.liveKey(TERRAIN[t].gather) === k),
+      goats: this.basicRes().includes(k) || (['cheese', 'goods'].includes(k) && !this.retiredRes(k)),
       maenads: k === 'amphora',
     };
   },
@@ -88,10 +98,10 @@ Object.assign(Game, {
     else if (B.storage) { kind = 'storage'; value = L => Math.round(B.storage * this.storeMult(L)); step = L => this.storeMult(L) / this.storeMult(L - 1); }
     else if (B.logosBonus) { kind = 'logos'; value = L => Math.round((B.logosBonus + B.logosBonusPerLevel * (L - 1)) * 100); step = () => Math.round(B.logosBonusPerLevel * 100); }
     const rows = [];
-    for (let L = 1; L <= this.topLevel(); L++) {
-      const up = L > 1 ? this.upgradeCost(type, L) : { cost: this.liveCost(B.cost), logos: 0 };
+    for (let L = 1; L <= this.topLevel(type); L++) {
+      const up = L > 1 ? this.upgradeCost(type, L) : { cost: this.liveCost(this.baseCost(type)), logos: 0 };
       rows.push({ level: L, value: value ? value(L) : null, step: L > 1 ? step(L) : null,
-        workers: B.workers ? B.workers + Math.floor((L - 1) / 2) : null, cost: up.cost, logos: up.logos });
+        workers: B.workers ? B.workers + this.wisdomCount(L) : null, cost: up.cost, logos: up.logos });
     }
     return { kind, res, prod: B.prod ? P : null, rows };
   },

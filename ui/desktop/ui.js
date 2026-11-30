@@ -684,7 +684,7 @@ const UI = {
     const B = Cat.bld[b.type];
     const icon = Looks.icons(b.type, b.level)[0];
     let h = `<div class="mb-head"><div class="mb-ic">${Art.svg(icon)}</div><div><h2>${esc(Looks.name(b.type, b.level))} ${this.pediaBtn('b:' + b.type)}</h2>
-      <div class="dim">${B.special ? 'Чудо древнего Кипра' : `Уровень ${b.level} из ${Game.maxLevel()} возможных в эту эпоху`}</div></div></div>`;
+      <div class="dim">${B.special ? 'Чудо древнего Кипра' : `Уровень ${b.level} из ${Game.maxLevel(b.type)} возможных в эту эпоху`}</div></div></div>`;
     if (B.special) {
       const upT = Object.keys(BUILDINGS).find(t => BUILDINGS[t].upgradeOf === b.type), upSt = upT && Game.buildStatus(upT);
       h += `<p>${esc(B.desc)}</p>${this.retireShown(B) ? `<p class="item-retire">⏳ ${esc(Msg.retireNote(B.retire))}</p>` : ''}`;
@@ -725,7 +725,7 @@ const UI = {
         h += `<div class="upgrade ${up.logos ? 'lv-logos' : ''}">`;
         if (up.capped) h += `<div class="dim">${esc(Msg.reason(up.reason))}</div>`;
         else {
-          h += `<div class="up-head"><b>Улучшение до ${up.target}-го уровня</b> <span class="up-x" title="Во сколько раз вырастет выпуск">×${num(Game.levelStep(up.target))}</span></div>
+          h += `<div class="up-head"><b>Улучшение до ${up.target}-го уровня</b> <span class="up-x" title="Во сколько раз вырастет выпуск">×${num(Game.levelStepOf(b.type, up.target))}</span></div>
             <div class="chips">${this.upgradeDeltaHtml(b, up.target)}</div>
             <div class="up-cost"><span class="dim">Цена</span> <span class="chips">${this.costHtml(up.cost, up.logos)}</span></div>
             ${up.reason ? `<div class="item-lock">${esc(Msg.reason(up.reason))}</div>` : ''}
