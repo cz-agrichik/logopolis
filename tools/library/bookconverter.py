@@ -19,7 +19,7 @@
 
 Примеры:
   python bookconverter.py                    # какие книги есть
-  python bookconverter.py demo               # собрать книгу texts/demo (или private/demo)
+  python bookconverter.py isycho-proi        # собрать книгу texts/isycho-proi (или private/isycho-proi)
   python bookconverter.py --all              # все книги
   python bookconverter.py potter --offline   # только из кеша, без запросов к модели
   python bookconverter.py potter --limit 5   # только 5 предложений в главе (проверить качество)

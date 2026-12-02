@@ -61,7 +61,7 @@
 
 ```
 python bookconverter.py                    # какие книги есть и собраны ли
-python bookconverter.py demo potter        # собрать книги
+python bookconverter.py isycho-proi potter # собрать книги
 python bookconverter.py --all              # все
 python bookconverter.py potter --offline   # только из кеша, ни одного запроса
 python bookconverter.py potter --retry-bad # заново спросить куски, где модель давала негодный ответ

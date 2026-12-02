@@ -15,7 +15,9 @@
 
   const site = (window.GREEK_LIBRARY && window.GREEK_LIBRARY.books) || [];
   const local = ((window.GREEK_LIBRARY_LOCAL && window.GREEK_LIBRARY_LOCAL.books) || []).map(b => ({ ...b, local: true }));
-  const books = [...site, ...local];
+  // полка — по уровню: сначала A1, потом A2 и выше, без уровня — в конце; внутри уровня — как в каталоге, сайт раньше личной
+  const rank = b => { const r = ReaderWords.levelTop(b.level); return r < 0 ? 99 : r; };
+  const books = [...site, ...local].sort((a, b) => rank(a) - rank(b));
   const dictStats = (window.GREEK_LIBRARY && window.GREEK_LIBRARY.dict) || {};
 
   function loadScript(src) {

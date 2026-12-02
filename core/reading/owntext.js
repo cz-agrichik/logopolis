@@ -194,11 +194,28 @@ const OwnText = (() => {
       if (!level && acc / total >= 0.95) level = L;
       if (!fluent && acc / total >= 0.98) fluent = L;
     });
-    return { level: level || "C2", fluent: fluent || "C2", coverage, total, skipped };
+    level = level || "C2"; fluent = fluent || "C2";
+    // лесенка: от A1 до уровня, с которого текст читается легко (98%), — сколько знакомо и каково читать
+    const ladder = LEVELS.slice(0, LEVELS.indexOf(fluent) + 1).map(L => ({ level: L, coverage: coverage[L], ease: ease(coverage[L]), every: every(coverage[L]) }));
+    return { level, fluent, coverage, ladder, total, skipped };
+  }
+
+  // Каково читать, когда знакома такая доля слов текста (лексическое покрытие). Резкого порога нет — понимание растёт
+  // с покрытием ровно (Schmitt, Jiang, Grabe 2011: в среднем 50% понимания при 90%, 60% при 95%, 68% при 98%, 75% при 100%).
+  // Ориентиры Hu & Nation 2000: при 80% достаточно не понял никто, при 90% — немногие, при 95% — меньшинство,
+  // при 98% — большинство (98–99% — чтение для удовольствия без словаря).
+  const EASE = [[0.98, "easy"], [0.95, "fair"], [0.90, "hard"], [0.80, "gist"], [0, "none"]];
+  /** Каково читать при покрытии c: 'easy' (≥98%) | 'fair' (95–98%) | 'hard' (90–95%) | 'gist' (80–90%) | 'none' (<80%). */
+  const ease = c => EASE.find(([min]) => c >= min)[1];
+  /** Незнакомо каждое N-е слово (округлённо: до 20 — точно, до 100 — до 5, дальше — до 10); null — знакомы все. */
+  function every(c) {
+    if (c >= 0.9995) return null;
+    const n = 1 / (1 - c);
+    return n < 20 ? Math.max(2, Math.round(n)) : n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10;
   }
 
   // «Мои тексты» хранит ReaderStore (core/reading/store.js): ключи, формат, пределы, копия.
-  return { build, fold, splitSentences, hasGreek: RS.hasGreek, textLevel };
+  return { build, fold, splitSentences, hasGreek: RS.hasGreek, textLevel, ease, every, EASE };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = OwnText;

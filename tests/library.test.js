@@ -194,6 +194,14 @@ test('уровень текста по словарю: покрытие 95% (п�
   assert.strictEqual(L.total, 100);
   assert.strictEqual(L.level, 'A2'); assert.strictEqual(L.fluent, 'B1');
   assert.ok(Math.abs(L.coverage.A2 - 0.96) < 1e-9);
+  // лесенка — от A1 до уровня, с которого читается легко (98%): каково читать и каждое какое слово незнакомо
+  assert.deepStrictEqual(L.ladder.map(r => [r.level, r.ease, r.every]), [['A1', 'hard', 10], ['A2', 'fair', 25], ['B1', 'easy', null]]);
+  assert.deepStrictEqual([0.99, 0.97, 0.92, 0.85, 0.5].map(Own.ease), ['easy', 'fair', 'hard', 'gist', 'none']);
+  assert.deepStrictEqual([0.83, 0.99, 0.9914].map(Own.every), [6, 100, 120]);
+  const V = LibText.reader.levels;
+  assert.strictEqual(V.line(L, V.pct), 'уровень A2 (96%) · A1 90%', 'сверху — уровень текста и те, что ниже');
+  assert.strictEqual(V.pct(0.29), '29%'); assert.strictEqual(V.pct(0.986), '98%', 'вниз до целого: 98% — не раньше, чем есть');
+  assert.strictEqual(V.row(L.ladder[0], V.pct, V.ease.hard), 'знакомо 90% слов, незнакомо каждое 10-е: ' + V.ease.hard);
   assert.strictEqual(Own.textLevel({ text: 'α', words: [], lemmas: {} }), null, 'слишком мало слов — уровня нет');
 });
 
@@ -202,7 +210,7 @@ const RW = require('../core/reading/words.js');
 const Book = require('../core/reading/book.js');
 const Cards = require('../core/reading/cards.js');
 const Export = require('../core/reading/export.js');
-const demo = () => Book.open(readJs('books/demo.js'));
+const demo = () => Book.open(readJs('books/isycho-proi.js'));   // «Ένα ήσυχο πρωί», A1
 const kit = (book, statuses = {}) => Cards(book, { lang: LibText.cardLang, gameStatus: h => statuses[RW.wordKey(h)] || '' });
 const at = (book, f) => book.words.findIndex(w => w.form === f);
 

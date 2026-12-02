@@ -58,7 +58,7 @@ async function runLibrary({ browser, newPage: openPage, shot, texts, errors, roo
     let deck = null;
     {
       const { ctx, page } = await newPage(browser);
-      await page.goto(base + 'read.html?book=demo');
+      await page.goto(base + 'read.html?book=isycho-proi');
       await page.waitForSelector('#book .word');
       await tick(page);
       await shot(page, '81_lib_book');
@@ -109,7 +109,7 @@ async function runLibrary({ browser, newPage: openPage, shot, texts, errors, roo
     {
       const { ctx, page } = await newPage(browser, { width: 390, height: 844 });
       await ctx.addInitScript(d => { try { if (d && !localStorage.getItem('greek-reader:deck:v2')) localStorage.setItem('greek-reader:deck:v2', d); } catch (e) {} }, deck);
-      await page.goto(base + 'read.html?book=demo');
+      await page.goto(base + 'read.html?book=isycho-proi');
       await page.waitForSelector('#book .word');
       await tick(page);
       await shot(page, '87_lib_phone'); await txt(page, 'lib_phone_book', '#book');
