@@ -198,41 +198,51 @@ test('хранилище читалки для аккаунта: снимок (�
   assert.strictEqual(R.raw().split('\u0001').length, 4);
 });
 
-test('уровень текста по словарю: покрытие 95% (понятно) и 98% (свободно), уровень формы поднимает слово', () => {
+test('уровень текста: 97% знакомых слов — уровень (почти без словаря), 93–97% — «между» (P+), форма поднимает слово', () => {
   const words = [], lemmas = { a: { level: 'A1' }, b: { level: 'A2' }, c: { level: 'B1' }, d: { level: 'A1' }, n: {} };
   let text = '';
   const add = (form, key, upos = 'NOUN') => { const start = Array.from(text).length; text += form + ' '; words.push({ start, end: start + Array.from(form).length, key, upos }); };
-  for (let i = 0; i < 90; i++) add('αα', 'a');
-  for (let i = 0; i < 6; i++) add('ββ', 'b');
+  for (let i = 0; i < 94; i++) add('αα', 'a');
+  add('δδ', 'd');                       // слово A1, но форма B1 — считается B1 (без поправки было бы A1 95%)
+  for (let i = 0; i < 2; i++) add('ββ', 'b');
   for (let i = 0; i < 3; i++) add('γγ', 'c');
-  add('δδ', 'd');                       // слово A1, но форма B1 — считается B1
   add('Νίκος', 'n', 'PROPN');           // имя не считается
   const raw = { text, words, lemmas, forms: { 'δδ|d': ['аорист', 'x', 'B1'] } };
-  assert.deepStrictEqual(Own.countLevels(raw), { A1: 90, A2: 6, B1: 4 });
+  assert.deepStrictEqual(Own.countLevels(raw), { A1: 94, A2: 2, B1: 4 });
   const L = Own.textLevel(raw);
-  assert.deepStrictEqual(L, Own.levelOf({ A1: 90, A2: 6, B1: 4 }), 'читалка и полка — один расчёт по числам слов');
+  assert.deepStrictEqual(L, Own.levelOf(Own.countLevels(raw)), 'читалка и полка — один расчёт по числам слов');
   assert.strictEqual(L.total, 100);
-  assert.strictEqual(L.level, 'A2'); assert.strictEqual(L.fluent, 'B1');
+  // A1 — 94%, A2 — 96% (меньше 97%), B1 — 100%: текст — B1, и это «между A2 и B1»
+  assert.strictEqual(L.level, 'B1'); assert.strictEqual(L.label, 'A2+');
   assert.ok(Math.abs(L.coverage.A2 - 0.96) < 1e-9);
-  // лесенка — от A1 до уровня, с которого читается легко (98%): каково читать и каждое какое слово незнакомо
-  assert.deepStrictEqual(L.ladder.map(r => [r.level, r.ease, r.every]), [['A1', 'hard', 10], ['A2', 'fair', 25], ['B1', 'easy', null]]);
-  assert.deepStrictEqual([0.99, 0.97, 0.92, 0.85, 0.5].map(Own.ease), ['easy', 'fair', 'hard', 'gist', 'none']);
+  // лесенка — от A1 до уровня текста: каково читать на каждом
+  assert.deepStrictEqual(L.ladder.map(r => [r.level, r.ease]), [['A1', 'fair'], ['A2', 'fair'], ['B1', 'easy']]);
+  assert.deepStrictEqual([0.99, 0.97, 0.95, 0.93, 0.92, 0.85, 0.5].map(Own.ease), ['easy', 'easy', 'fair', 'fair', 'hard', 'gist', 'none']);
   assert.deepStrictEqual([0.83, 0.99, 0.9914].map(Own.every), [6, 100, 120]);
-  // «A1+» — между уровнями: 95% набирается на A2, но на A1 знакомо уже 90%
-  assert.strictEqual(L.label, 'A1+');
-  assert.strictEqual(Own.levelLabel({ A1: 0.89, A2: 0.96 }, 'A2'), 'A2');
+  // пороги: 97% — уровень; 93–97% на уровне ниже — P+; ниже 93% — уровень без плюса
+  assert.strictEqual(Own.levelOf({ A1: 97, A2: 3 }).label, 'A1', '97% на A1 — уровень A1');
+  assert.strictEqual(Own.levelOf({ A1: 96, A2: 4 }).level, 'A2');
+  assert.strictEqual(Own.levelOf({ A1: 96, A2: 4 }).label, 'A1+');
+  assert.strictEqual(Own.levelOf({ A1: 93, A2: 7 }).label, 'A1+', '93% на A1 — ещё A1+');
+  assert.strictEqual(Own.levelOf({ A1: 92, A2: 8 }).label, 'A2', '92% на A1 — уже A2');
+  assert.strictEqual(Own.levelOf({ A1: 90, A2: 10 }).label, 'A2');
+  assert.strictEqual(Own.levelLabel({ A1: 0.92, A2: 0.99 }, 'A2'), 'A2');
+  assert.strictEqual(Own.levelLabel({ A1: 0.93, A2: 0.99 }, 'A2'), 'A1+');
   assert.strictEqual(Own.levelLabel({ A1: 0.97 }, 'A1'), 'A1');
-  assert.strictEqual(Own.levelLabel({ A1: 0.6, A2: 0.85, B1: 0.94, B2: 0.97 }, 'B2'), 'B1+');
+  assert.strictEqual(Own.levelLabel({ A1: 0.6, A2: 0.85, B1: 0.94, B2: 0.98 }, 'B2'), 'B1+');
   assert.deepStrictEqual(['A1', 'A1+', 'A2', 'B1+', 'x', ''].map(Own.labelRank), [0, 0.5, 1, 2.5, -1, -1]);
   const V = LibText.reader.levels;
-  assert.strictEqual(V.title(L), 'Уровень текста: A1+ (между A1 и A2)');
-  assert.strictEqual(V.summary(L), 'на A1 знакомо 90% слов, на A2 — 96%, на B1 — 100%');
-  assert.strictEqual(LibText.shelf.levelTip(L), 'По словарю сайта: на A1 знакомо 90% слов, на A2 — 96%, на B1 — 100%.');
+  assert.strictEqual(V.title(L), 'Уровень текста: A2+ (между A2 и B1)');
+  assert.strictEqual(V.summary(L), 'на A1 знакомо 94% слов, на A2 — 96%, на B1 — 100%');
+  assert.strictEqual(LibText.shelf.levelTip(L), 'По словарю сайта: на A1 знакомо 94% слов, на A2 — 96%, на B1 — 100%.');
+  const A1p = Own.levelOf({ A1: 96, A2: 4 });
+  assert.strictEqual(V.title(A1p), 'Уровень текста: A1+ (между A1 и A2)');
+  assert.strictEqual(V.summary(A1p), 'на A1 знакомо 96% слов, на A2 — 100%');
   assert.deepStrictEqual(V.rules('A1', 'A2').map(r => r[0]), ['A1', 'A1+', 'A2']);
+  assert.strictEqual(V.row(A1p.ladder[0], V.pct, V.ease.fair), 'знакомо 96% слов, незнакомо примерно каждое 25-е: ' + V.ease.fair);
   assert.strictEqual(V.unknown({ known: 346, total: 373 }), 'Не распознано 27 из 373 слов (7%) — они подчёркнуты пунктиром и в уровень не входят.');
   assert.strictEqual(V.unknown({ known: 21, total: 21 }), 'Все 21 слово нашлись в словаре сайта.');
   assert.strictEqual(V.pct(0.29), '29%'); assert.strictEqual(V.pct(0.986), '98%', 'вниз до целого: 98% — не раньше, чем есть');
-  assert.strictEqual(V.row(L.ladder[0], V.pct, V.ease.hard), 'знакомо 90% слов, незнакомо каждое 10-е: ' + V.ease.hard);
   assert.strictEqual(Own.textLevel({ text: 'α', words: [], lemmas: {} }), null, 'слишком мало слов — уровня нет');
   assert.strictEqual(Own.levelOf(undefined), null, 'старый каталог без чисел — уровня нет');
 });
@@ -345,4 +355,32 @@ test('читалка: резервная копия колоды — файл и
   assert.deepStrictEqual(ReaderStore.deckRestore(cards, backup), { add: {}, added: 0 });
   assert.throws(() => ReaderStore.deckRestore(cards, '{"x":1}'), e => e.code === 'format');
   assert.throws(() => ReaderStore.deckRestore(cards, 'не json'), SyntaxError);
+});
+
+// ---------- «Слова из чтения»: карточки читалки → колода игры (core/reading/forgame.js) ----------
+const RF = require('../core/reading/forgame.js');
+test('слова из чтения → игра: уровень не выше ученика, без выученных и без перевода; форма «от леммы», оборот, артикль', () => {
+  const card = (key, saved, status = '', form) => ({ key, form, status, saved });
+  const labels = { phrase: 'оборот', lemmaOf: h => 'от ' + h };
+  const cards = [
+    card('form:έριξε|ρίχνω', { head: 'έριξε', level: 'A1', meaning: 'бросил', formGram: 'аорист', lemmaHead: 'ο ρίχνω' }),
+    card('ματιά', { head: 'η ματιά', level: 'A2', gloss: 'взгляд' }),           // перевод — gloss; артикль снят, в подсказке — с артиклем
+    card('phrase:ρίχνω μια ματιά', { head: 'ρίχνω μια ματιά', level: 'A1', meaning: 'взглянуть' }),
+    card('λέω', { head: 'λέω', level: 'B1', meaning: 'говорить' }),              // выше уровня ученика — нет
+    card('σπίτι', { head: 'σπίτι', level: 'A1', meaning: '' }),                  // без перевода — нет
+    card('μήλο', { head: 'μήλο', level: 'A1', meaning: 'яблоко' }, 'learned'),   // выучено — нет
+    card('x', { head: 'x', level: 'nonsense', meaning: 'x' }),                   // уровень не распознан — нет
+    card('y', { head: 'y', meaning: 'y' }),                                      // уровня нет — нет
+    null,
+  ];
+  const at = (level) => RF.fromReader(cards, level, labels);
+  assert.deepStrictEqual(at('A1'), [
+    { key: 'form:έριξε|ρίχνω', front: 'έριξε', back: 'бросил', hint: 'аорист, от ρίχνω' },
+    { key: 'phrase:ρίχνω μια ματιά', front: 'ρίχνω μια ματιά', back: 'взглянуть', hint: 'оборот' },
+  ]);
+  assert.deepStrictEqual(at('A2').map(c => c.key), ['form:έριξε|ρίχνω', 'ματιά', 'phrase:ρίχνω μια ματιά']);
+  assert.deepStrictEqual(at('A2').find(c => c.key === 'ματιά'), { key: 'ματιά', front: 'ματιά', back: 'взгляд', hint: 'η ματιά' });
+  assert.deepStrictEqual(at('B1').map(c => c.key), ['form:έριξε|ρίχνω', 'ματιά', 'phrase:ρίχνω μια ματιά', 'λέω']);
+  assert.deepStrictEqual(RF.fromReader(cards, '', labels), [], 'уровень ученика не выбран — в игру ничего');
+  assert.strictEqual(RF.bare('ο Αγώνας'), 'Αγώνας'); assert.strictEqual(RF.bare('ένας άντρας'), 'ένας άντρας', 'только ο/η/το/οι/τα — как в игре');
 });

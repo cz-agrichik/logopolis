@@ -167,7 +167,9 @@ const OwnText = (() => {
 
   // ───────────── Уровень текста по словарю ─────────────
   // Ципф: даже в тексте C1 большинство слов — частые A1–A2. Поэтому уровень текста — по покрытию: самый низкий
-  // уровень, при котором знаком 95% слов текста (порог понимания с опорой на контекст и словарь), «свободно» — 98%.
+  // уровень, на котором знакомо 97% слов текста — тогда текст читается почти без словаря (исследования дают ~98%:
+  // Hu & Nation 2000; Nation 2006; порог взят чуть ниже). Если уже на уровне ниже знакомо 93–97% — текст «между» (P+):
+  // с словарём понятен, без него — нет. Ниже 93% — не P.
   // Уровень слова в тексте — наибольший из уровня леммы и уровня её формы (аорист, род. п. мн. ч.…).
   // Имена, незнакомые словарю слова и слова без уровня (нет ответа, «?») не считаются.
   const LEVELS = W.LEVELS, levelTop = W.levelTop;
@@ -189,31 +191,31 @@ const OwnText = (() => {
     return counts;
   }
   /** Уровень текста по числу слов каждого уровня — один расчёт для полки и читалки. Меньше 15 слов с уровнем — null.
-   *  { level — 95%, fluent — 98%, label — «A1+» и т. п., coverage — доля знакомых до уровня L, ladder, total }. */
+   *  { level — самый низкий уровень с 97% знакомых слов, label — «A1+» и т. п., coverage — доля знакомых до уровня L,
+   *    ladder — от A1 до level, total }. */
   function levelOf(counts) {
     const c = counts || {};
     const total = LEVELS.reduce((sum, L) => sum + (c[L] || 0), 0);
     if (total < 15) return null;
-    let acc = 0, level = "", fluent = "";
+    let acc = 0, level = "";
     const coverage = {};
     LEVELS.forEach(L => {
       acc += c[L] || 0;
       coverage[L] = acc / total;
-      if (!level && acc / total >= 0.95) level = L;
-      if (!fluent && acc / total >= 0.98) fluent = L;
+      if (!level && coverage[L] >= CLEAR_FROM) level = L;
     });
-    level = level || "C2"; fluent = fluent || "C2";
-    // лесенка: от A1 до уровня, с которого текст читается легко (98%), — сколько знакомо и каково читать
-    const ladder = LEVELS.slice(0, LEVELS.indexOf(fluent) + 1).map(L => ({ level: L, coverage: coverage[L], ease: ease(coverage[L]), every: every(coverage[L]) }));
-    return { level, fluent, label: levelLabel(coverage, level), coverage, ladder, total };
+    level = level || "C2";
+    // лесенка: от A1 до уровня текста — сколько знакомо на каждом и каково читать
+    const ladder = LEVELS.slice(0, LEVELS.indexOf(level) + 1).map(L => ({ level: L, coverage: coverage[L], ease: ease(coverage[L]), every: every(coverage[L]) }));
+    return { level, label: levelLabel(coverage, level), coverage, ladder, total };
   }
   /** Уровень разобранного текста (книги или своего) — levelOf(countLevels(raw)). */
   const textLevel = raw => levelOf(countLevels(raw));
 
-  // Уровень с плюсом — «посерединке»: текст набирает 95% знакомых слов только на уровне X, но уже на уровне ниже (P)
-  // знакомо 90% и больше — это «P+» (между P и X: на P читается с трудом, на X — свободно или почти). Иначе — «X».
-  const PLUS_FROM = 0.90;
-  /** Метка уровня текста по доле знакомых слов: { A1: 0.948, A2: 0.991 } и уровень 95% (A2) → «A1+». */
+  // Уровень с плюсом — «посерединке»: текст набирает 97% знакомых слов только на уровне X, но уже на уровне ниже (P)
+  // знакомо 93–97% — это «P+» (между P и X: с словарём понятен, без него — нет). Ниже 93% на P — просто «X».
+  const CLEAR_FROM = 0.97, PLUS_FROM = 0.93;
+  /** Метка уровня текста по доле знакомых слов: { A1: 0.96, A2: 1 } и уровень A2 → «A1+». */
   function levelLabel(coverage, level) {
     const i = LEVELS.indexOf(level), prev = i > 0 ? LEVELS[i - 1] : null;
     return prev && (coverage || {})[prev] >= PLUS_FROM ? prev + "+" : level;
@@ -225,11 +227,10 @@ const OwnText = (() => {
   }
 
   // Каково читать, когда знакома такая доля слов текста (лексическое покрытие). Резкого порога нет — понимание растёт
-  // с покрытием ровно (Schmitt, Jiang, Grabe 2011: в среднем 50% понимания при 90%, 60% при 95%, 68% при 98%, 75% при 100%).
-  // Ориентиры Hu & Nation 2000: при 80% достаточно не понял никто, при 90% — немногие, при 95% — меньшинство,
-  // при 98% — большинство (98–99% — чтение для удовольствия без словаря).
-  const EASE = [[0.98, "easy"], [0.95, "fair"], [0.90, "hard"], [0.80, "gist"], [0, "none"]];
-  /** Каково читать при покрытии c: 'easy' (≥98%) | 'fair' (95–98%) | 'hard' (90–95%) | 'gist' (80–90%) | 'none' (<80%). */
+  // с покрытием (Schmitt, Jiang, Grabe 2011). Ориентиры Hu & Nation 2000: ~98% — без словаря, ~95% — с помощью словаря,
+  // ниже 95% чтение становится трудным даже с ним (Nation 2006). Границы сдвинуты так же, как пороги уровней: 97% и 93%.
+  const EASE = [[0.97, "easy"], [0.93, "fair"], [0.90, "hard"], [0.80, "gist"], [0, "none"]];
+  /** Каково читать при покрытии c: 'easy' (≥97%) | 'fair' (93–97%) | 'hard' (90–93%) | 'gist' (80–90%) | 'none' (<80%). */
   const ease = c => EASE.find(([min]) => c >= min)[1];
   /** Незнакомо каждое N-е слово (округлённо: до 20 — точно, до 100 — до 5, дальше — до 10); null — знакомы все. */
   function every(c) {
@@ -239,7 +240,7 @@ const OwnText = (() => {
   }
 
   // «Мои тексты» хранит ReaderStore (core/reading/store.js): ключи, формат, пределы, копия.
-  return { build, fold, splitSentences, hasGreek: RS.hasGreek, countLevels, levelOf, textLevel, levelLabel, labelRank, ease, every, EASE, PLUS_FROM };
+  return { build, fold, splitSentences, hasGreek: RS.hasGreek, countLevels, levelOf, textLevel, levelLabel, labelRank, ease, every, EASE, CLEAR_FROM, PLUS_FROM };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = OwnText;

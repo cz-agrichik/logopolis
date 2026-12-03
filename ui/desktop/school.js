@@ -21,28 +21,13 @@ const ST_NAMES = { new: 'новое', learning: 'учится', learned: 'выу
 // ученика и ниже (мой уровень — выбирается в читалке; по умолчанию — по включённым колодам игры).
 const readerStore = () => ReaderStore(BrowserIO.storage());
 const readingLevel = () => readerStore().level.get() || Decks.planLevel(Learn.state);
+// подписи карточек из чтения; правило отбора и вид карточки — в core/reading/forgame.js (ReaderForGame)
+const READING_LABELS = { phrase: 'оборот', lemmaOf: head => 'от ' + head };
 const Reading = {
   /** Карточки читалки → колода игры. Возвращает, изменилась ли колода. */
   sync() {
     if (!Learn.state) return false;
-    const all = Object.values(readerStore().deck.cards());
-    const top = ReaderWords.levelTop;
-    const mine = ReaderWords.LEVELS.indexOf(readingLevel());
-    const bare = h => String(h || '').replace(/^(ο|η|το|οι|τα)\s+/, '');
-    const cards = [];
-    for (const c of all) {
-      const t = c && c.saved || {};
-      // без перевода карточка в игре бесполезна: у формы его нет, пока книгу не пересоберут (перевод-инфинитив отброшен)
-      if (!c || c.status === 'learned' || top(t.level) < 0 || top(t.level) > mine || !(t.meaning || t.gloss)) continue;
-      const key = String(c.key);
-      if (key.startsWith('form:')) {
-        cards.push({ key, front: t.head || c.form, back: t.meaning || '', hint: [t.formGram, t.lemmaHead && 'от ' + bare(t.lemmaHead)].filter(Boolean).join(', ') });
-      } else if (key.startsWith('phrase:')) {
-        cards.push({ key, front: t.head, back: t.meaning || '', hint: 'оборот' });
-      } else {
-        cards.push({ key, front: bare(t.head || key), back: t.meaning || t.gloss || '', hint: t.head && t.head !== bare(t.head) ? t.head : '' });
-      }
-    }
+    const cards = ReaderForGame.fromReader(Object.values(readerStore().deck.cards()), readingLevel(), READING_LABELS);
     return Decks.setReadingDeck(Learn.state, cards, '📖 Слова из чтения');
   },
 };
