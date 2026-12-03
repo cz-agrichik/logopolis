@@ -89,6 +89,14 @@ const ReaderStore = (() => {
         writeTexts(db);
         return item;
       },
+      /** Обновить только сводку разбора (stats) — без «изменён»: полка пересчитывает её, когда меняется словарь сайта. */
+      setStats(id, stats) {
+        const db = readTexts();
+        if (!db.texts[id]) return false;
+        db.texts[id].stats = stats && typeof stats === 'object' ? stats : null;
+        writeTexts(db);
+        return true;
+      },
       remove(id) {
         const db = readTexts();
         const removed = db.texts[id] || null;

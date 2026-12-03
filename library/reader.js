@@ -251,75 +251,70 @@
     parts.push(T.meta.words(data.words.length), T.meta.lemmas(data.wordsByKey.size));
     if (data.phrasesByKey.size) parts.push(T.meta.phrases(data.phrasesByKey.size));
     if (known) parts.push(T.meta.inDeck(known));
-    const meta = $("#book-meta");
-    meta.textContent = "";
-    levelLine.textContent = "";
-    levelLine.hidden = !textLevel;
-    if (textLevel) {   // уровень — первым: на узком экране обрезается хвост строки, а не он; на телефоне — строкой над текстом
-      const sep = document.createElement("span");
-      sep.className = "topbar__sep";
-      sep.textContent = " · ";
-      meta.append(levelButton(), sep);
-      levelLine.append(levelButton());
-    }
-    const counts = document.createElement("span");   // на самом узком экране счётчики прячутся
-    counts.className = "topbar__counts";
-    counts.textContent = parts.join(" · ");
-    meta.append(counts);
+    $("#book-meta").textContent = parts.join(" · ");
   }
 
-  // уровень текста по словарю (OwnText.textLevel): лесенка от A1 до уровня, с которого читается легко, — в панели под шапкой
+  // Уровень текста (OwnText.textLevel — тот же расчёт, что у полки) — блок над текстом, в колонке текста: уровень, сколько
+  // слов знакомо на каждом уровне, у своего текста — сколько слов не распознано; «подробнее» — лесенка, критерии, источники.
   let textLevel = null;
   const LV = T.levels;
-  const levelPanel = document.createElement("div");
-  levelPanel.className = "level-panel";
-  levelPanel.id = "level-panel";
-  levelPanel.hidden = true;
-  document.querySelector(".topbar").append(levelPanel);   // в липкой шапке: панель видна, где бы ни был читатель
-  // на телефоне шапка тесная (название — в одно слово): уровень — отдельной строкой над текстом
-  const levelLine = document.createElement("div");
-  levelLine.className = "level-line";
-  levelLine.hidden = true;
-  const pageNode = document.querySelector(".page");
-  if (pageNode) pageNode.before(levelLine);
-  function levelButton() {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "level-button";
-    button.textContent = LV.line(textLevel, LV.pct) + " ▾";
-    button.title = LV.button;
-    button.setAttribute("aria-controls", "level-panel");
-    button.setAttribute("aria-expanded", String(!levelPanel.hidden));
-    button.addEventListener("click", event => { event.stopPropagation(); toggleLevelPanel(); });
-    return button;
-  }
-  function renderLevelPanel() {
-    levelPanel.textContent = "";
-    if (!textLevel) return;
-    const add = (tag, className, text) => { const node = document.createElement(tag); node.className = className; if (text) node.textContent = text; levelPanel.append(node); return node; };
-    add("div", "level-panel__title", LV.title(textLevel.level));
-    const list = add("ul", "level-panel__list");
-    for (const r of [...textLevel.ladder].reverse()) {   // сверху — уровень текста, ниже — предыдущие
-      const li = document.createElement("li");
-      li.className = "level-panel__row level-panel__row--" + r.ease;
-      const b = document.createElement("b");
-      b.textContent = r.level;
-      li.append(b, " — " + LV.row(r, LV.pct, LV.ease[r.ease]));
-      list.append(li);
+  const levelCard = document.createElement("section");
+  levelCard.className = "level-card";
+  levelCard.id = "level-card";
+  levelCard.hidden = true;
+  levelCard.setAttribute("aria-label", LV.aria);
+  book.before(levelCard);
+  function renderLevelCard() {
+    const own = Boolean(data && data.meta.source === "own");
+    levelCard.textContent = "";
+    levelCard.hidden = !textLevel && !own;
+    if (levelCard.hidden) return;
+    const el = (parent, tag, className, text) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text) node.textContent = text;
+      parent.append(node);
+      return node;
+    };
+    if (textLevel) {
+      el(levelCard, "div", "level-card__title", LV.title(textLevel));
+      el(levelCard, "div", "level-card__summary", LV.summary(textLevel));
     }
-    add("p", "level-panel__note", LV.note);
+    if (own) el(levelCard, "div", "level-card__unknown", LV.unknown(data.meta));
+    const more = el(levelCard, "button", "level-card__more link-button", LV.more);
+    more.type = "button";
+    more.setAttribute("aria-expanded", "false");
+    more.setAttribute("aria-controls", "level-card-details");
+    const details = el(levelCard, "div", "level-card__details");
+    details.id = "level-card-details";
+    details.hidden = true;
+    more.addEventListener("click", () => {
+      details.hidden = !details.hidden;
+      more.textContent = details.hidden ? LV.more : LV.less;
+      more.setAttribute("aria-expanded", String(!details.hidden));
+    });
+    if (textLevel) {
+      el(details, "div", "level-card__head", LV.ladderTitle);
+      const ladder = el(details, "ul", "level-card__list");
+      for (const r of [...textLevel.ladder].reverse()) {   // сверху — уровень, с которого читается легко, ниже — предыдущие
+        const li = el(ladder, "li", "level-card__row level-card__row--" + r.ease);
+        el(li, "b", "", r.level);
+        li.append(" — " + LV.row(r, LV.pct, LV.ease[r.ease]));
+      }
+      // критерии рядом с уровнем текста: «A1 / A1+ / A2» (у A1 — те же; у B1+ — B1 / B1+ / B2)
+      const i = Math.max(1, W.LEVELS.indexOf(textLevel.level));
+      el(details, "div", "level-card__head", LV.rulesTitle);
+      const rules = el(details, "ul", "level-card__rules");
+      for (const [label, rule] of LV.rules(W.LEVELS[i - 1], W.LEVELS[i])) {
+        const li = el(rules, "li", "level-card__rule" + (label === textLevel.label ? " level-card__rule--this" : ""));
+        el(li, "b", "", label);
+        li.append(" — " + rule);
+      }
+      el(details, "p", "level-card__note", LV.rulesNote);
+      el(details, "p", "level-card__note", LV.note);
+    }
+    if (own) el(details, "p", "level-card__note", LV.own(data.meta));
   }
-  function toggleLevelPanel(open = levelPanel.hidden) {
-    if (open) renderLevelPanel();
-    levelPanel.hidden = !open;
-    for (const button of document.querySelectorAll(".level-button")) button.setAttribute("aria-expanded", String(open));
-  }
-  document.addEventListener("click", event => {
-    if (!levelPanel.hidden && !levelPanel.contains(event.target)) toggleLevelPanel(false);
-  });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !levelPanel.hidden) toggleLevelPanel(false);
-  });
 
   function refreshAll() {
     refreshHighlights();
@@ -1016,7 +1011,7 @@
   }
 
   let started = false;
-  // options.notice — своя строка в плашке над текстом (свой текст: сколько слов нашлось в словаре)
+  // options.notice — своя строка в плашке над текстом (свой текст не сохранился); options.toast — всплывающее «сохранено»
   function start(raw, options = {}) {
   if (started) return;
   started = true;
@@ -1036,6 +1031,7 @@
   loadGame();
   renderBook();
   textLevel = typeof OwnText !== "undefined" ? OwnText.textLevel(raw) : null;
+  renderLevelCard();
   setupChapters();
   // старые карточки — к нынешней модели, переводы — свежие из этой книги
   const fresh = cardKit.refresh(cards);
@@ -1056,6 +1052,7 @@
     notice.hidden = false;
   }
   if (storageError) toast(storageError);
+  if (options.toast) toast(options.toast);
   refreshAll();
   updateProgress();
 

@@ -63,6 +63,13 @@ async function runLibrary({ browser, newPage: openPage, shot, texts, errors, roo
       await tick(page);
       await shot(page, '81_lib_book');
       await txt(page, 'lib_book', '#book'); await txt(page, 'lib_book_head', '.topbar');
+      if (await page.$('.level-card__more')) {   // уровень текста: лесенка, критерии, источники
+        await page.click('.level-card__more');
+        await tick(page);
+        await shot(page, '81_lib_level'); await txt(page, 'lib_level', '#level-card');
+        await page.click('.level-card__more');
+        await tick(page);
+      }
       await clickWord(page, 'θάλασσα');
       await shot(page, '82_lib_word'); await txt(page, 'lib_word', '.popover');
       await page.click('.popover__actions .button');   // «Запомнить»
@@ -128,7 +135,7 @@ async function runLibrary({ browser, newPage: openPage, shot, texts, errors, roo
       await page.click('#own-go');
       await page.waitForSelector('#book .word');
       await tick(page);
-      await shot(page, '90_lib_own_read'); await txt(page, 'lib_own_notice', '#notice'); await txt(page, 'lib_own_book', '#book');
+      await shot(page, '90_lib_own_read'); await txt(page, 'lib_own_notice', '#notice'); await txt(page, 'lib_own_level', '#level-card'); await txt(page, 'lib_own_book', '#book');
       await clickWord(page, 'φορά');
       await shot(page, '91_lib_phrase'); await txt(page, 'lib_phrase', '.popover');
       await page.click('.popover__actions .button');   // «Запомнить оборот»

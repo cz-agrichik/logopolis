@@ -171,25 +171,33 @@ const OwnText = (() => {
   // Уровень слова в тексте — наибольший из уровня леммы и уровня её формы (аорист, род. п. мн. ч.…).
   // Имена, незнакомые словарю слова и слова без уровня (нет ответа, «?») не считаются.
   const LEVELS = W.LEVELS, levelTop = W.levelTop;
-  function textLevel(raw) {
+  /** Сколько слов текста какого уровня: { A1: 350, A2: 18, … }. Так же считает конвертер для полки (level_counts
+   *  в tools/library/bookconverter.py → levels в каталоге), tests/library.test.js сверяет оба счёта по всем книгам. */
+  function countLevels(raw) {
     const chars = Array.from(String(raw && raw.text || ""));
     const lemmas = raw.lemmas || {}, forms = raw.forms || {};
-    const counts = LEVELS.map(() => 0);
-    let total = 0, skipped = 0;
+    const counts = {};
     for (const w of raw.words || []) {
       if (w.unknown || /PROPN/.test(w.upos || "")) continue;
       const lemma = levelTop((lemmas[w.key] || {}).level);
-      if (lemma < 0) { skipped += 1; continue; }
+      if (lemma < 0) continue;
       const form = chars.slice(w.start, w.end).join("");
       const formLevel = levelTop(w.formLevel || (forms[`${W.foldForm(form)}|${w.key}`] || [])[2]);
-      counts[Math.max(lemma, formLevel)] += 1;
-      total += 1;
+      const L = LEVELS[Math.max(lemma, formLevel)];
+      counts[L] = (counts[L] || 0) + 1;
     }
+    return counts;
+  }
+  /** Уровень текста по числу слов каждого уровня — один расчёт для полки и читалки. Меньше 15 слов с уровнем — null.
+   *  { level — 95%, fluent — 98%, label — «A1+» и т. п., coverage — доля знакомых до уровня L, ladder, total }. */
+  function levelOf(counts) {
+    const c = counts || {};
+    const total = LEVELS.reduce((sum, L) => sum + (c[L] || 0), 0);
     if (total < 15) return null;
     let acc = 0, level = "", fluent = "";
     const coverage = {};
-    LEVELS.forEach((L, i) => {
-      acc += counts[i];
+    LEVELS.forEach(L => {
+      acc += c[L] || 0;
       coverage[L] = acc / total;
       if (!level && acc / total >= 0.95) level = L;
       if (!fluent && acc / total >= 0.98) fluent = L;
@@ -197,7 +205,23 @@ const OwnText = (() => {
     level = level || "C2"; fluent = fluent || "C2";
     // лесенка: от A1 до уровня, с которого текст читается легко (98%), — сколько знакомо и каково читать
     const ladder = LEVELS.slice(0, LEVELS.indexOf(fluent) + 1).map(L => ({ level: L, coverage: coverage[L], ease: ease(coverage[L]), every: every(coverage[L]) }));
-    return { level, fluent, coverage, ladder, total, skipped };
+    return { level, fluent, label: levelLabel(coverage, level), coverage, ladder, total };
+  }
+  /** Уровень разобранного текста (книги или своего) — levelOf(countLevels(raw)). */
+  const textLevel = raw => levelOf(countLevels(raw));
+
+  // Уровень с плюсом — «посерединке»: текст набирает 95% знакомых слов только на уровне X, но уже на уровне ниже (P)
+  // знакомо 90% и больше — это «P+» (между P и X: на P читается с трудом, на X — свободно или почти). Иначе — «X».
+  const PLUS_FROM = 0.90;
+  /** Метка уровня текста по доле знакомых слов: { A1: 0.948, A2: 0.991 } и уровень 95% (A2) → «A1+». */
+  function levelLabel(coverage, level) {
+    const i = LEVELS.indexOf(level), prev = i > 0 ? LEVELS[i - 1] : null;
+    return prev && (coverage || {})[prev] >= PLUS_FROM ? prev + "+" : level;
+  }
+  /** Место метки на шкале (для сортировки полки): A1 — 0, A1+ — 0.5, A2 — 1…; не уровень — -1. */
+  function labelRank(label) {
+    const m = /^(A1|A2|B1|B2|C1|C2)(\+)?$/.exec(String(label || ""));
+    return m ? LEVELS.indexOf(m[1]) + (m[2] ? 0.5 : 0) : -1;
   }
 
   // Каково читать, когда знакома такая доля слов текста (лексическое покрытие). Резкого порога нет — понимание растёт
@@ -215,7 +239,7 @@ const OwnText = (() => {
   }
 
   // «Мои тексты» хранит ReaderStore (core/reading/store.js): ключи, формат, пределы, копия.
-  return { build, fold, splitSentences, hasGreek: RS.hasGreek, textLevel, ease, every, EASE };
+  return { build, fold, splitSentences, hasGreek: RS.hasGreek, countLevels, levelOf, textLevel, levelLabel, labelRank, ease, every, EASE, PLUS_FROM };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = OwnText;

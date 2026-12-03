@@ -136,58 +136,41 @@ button { font: inherit; color: inherit; }
   100% { transform: scale(1); }
 }
 
-/* Уровень текста: кнопка в строке книги и панель под шапкой (лесенка A1 → уровень текста) */
-.level-button {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-}
-.level-button:hover { color: var(--head-ink); }
-.level-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  width: min(580px, calc(100% - 24px));
-  max-height: calc(100vh - 140px);
-  overflow-y: auto;
+/* Уровень текста: блок над текстом, в колонке текста (поля — справа, рядом с самим текстом) */
+.page > .level-card { grid-column: 1; grid-row: 1; }
+.page > .book { grid-column: 1; grid-row: 2; }
+.page > .margin { grid-column: 2; grid-row: 2; }
+.level-card {
+  margin: 24px 0 0;
   padding: 12px 16px;
   border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 1.45;
 }
-.level-panel[hidden] { display: none; }
-.level-line { display: none; }
-@media (max-width: 600px) {
-  .topbar__meta .level-button, .topbar__meta .topbar__sep { display: none; }
-  .level-line:not([hidden]) {
-    display: block;
-    margin: 12px clamp(16px, 4vw, 40px) 0;
-    color: var(--muted);
-    font-family: var(--font-ui);
-    font-size: 13.5px;
-  }
-}
-.level-panel__title { margin-bottom: 6px; font-weight: 700; }
-.level-panel__list { margin: 0; padding: 0; list-style: none; }
-.level-panel__row { margin: 6px 0; padding-left: 10px; border-left: 4px solid var(--line); }
-.level-panel__row--easy { border-left-color: #6a8f3a; }
-.level-panel__row--fair { border-left-color: #b8962a; }
-.level-panel__row--hard { border-left-color: #c9782c; }
-.level-panel__row--gist { border-left-color: var(--accent); }
-.level-panel__row--none { border-left-color: #8a2a16; }
-.level-panel__note { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
+.level-card[hidden] { display: none; }
+.level-card:not([hidden]) + .book { margin-top: 22px; }
+.level-card__title { font-size: 16px; font-weight: 700; }
+.level-card__summary { margin-top: 2px; color: var(--muted); }
+.level-card__unknown { margin-top: 6px; }
+.level-card__more { margin-top: 6px; font-size: 13.5px; }
+.level-card__details[hidden] { display: none; }
+.level-card__head { margin: 12px 0 4px; font-weight: 700; }
+.level-card__list, .level-card__rules { margin: 0; padding: 0; list-style: none; }
+.level-card__row { margin: 6px 0; padding-left: 10px; border-left: 4px solid var(--line); }
+.level-card__row--easy { border-left-color: #6a8f3a; }
+.level-card__row--fair { border-left-color: #b8962a; }
+.level-card__row--hard { border-left-color: #c9782c; }
+.level-card__row--gist { border-left-color: var(--accent); }
+.level-card__row--none { border-left-color: #8a2a16; }
+.level-card__rule { margin: 3px 0; padding: 2px 8px; border-radius: 6px; }
+.level-card__rule b { display: inline-block; min-width: 2.6em; }
+.level-card__rule--this { background: var(--learning-bg); }
+.level-card__note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
 
 /* ───────── Текст ───────── */
 .notice {
@@ -1147,7 +1130,7 @@ body.own-mode .page, body.own-mode .margin-toggle, body.own-mode .deck-button, b
   .deck-button { padding-left: 10px; padding-right: 10px; }
   .chapter-select { flex: 0 1 110px; min-width: 0; }
 }
-@media (max-width: 360px) { .topbar__meta { display: none; } .game-link { padding: 6px 8px; } }   /* уровень текста — строкой над текстом */
+@media (max-width: 360px) { .topbar__meta { display: none; } .game-link { padding: 6px 8px; } }   /* уровень текста — в блоке над текстом */
 
 /* ── Аккаунт: «Этот браузер устарел» (library/sync.js) ── */
 .acc-stale { position: fixed; inset: 0; z-index: 1000; background: rgba(42, 32, 23, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }

@@ -162,7 +162,11 @@ def main():
         assert len(d["forms"]["ματιά"]) == 4, "у словарной формы нет грамматики"
         flat = json.dumps(d, ensure_ascii=False)
         assert "перевод 1" not in flat and "Ο Νίκος έριξε" not in flat, "в словаре сайта — предложения"
+        stamp = cat["dict"].pop("stamp")
         assert cat["dict"] == {"forms": len(d["forms"]), "lemmas": len(d["lemmas"]), "phrases": 2}
+        assert re.fullmatch(r"[0-9a-f]{10}", stamp), "отметка словаря — для кеша и пересчёта «Моих текстов»"
+        # уровень полка считает сама (OwnText.levelOf) — в каталоге только число слов каждого уровня
+        assert all("estimate" not in b and isinstance(b["levels"], dict) for b in cat["books"])
 
         # проверка оборотов от модели: опечатки, смесь алфавитов, чужие слова, одни служебные
         m = lambda *ws: [{"form": f, "lemma": l, "upos": u} for f, l, u in ws]
@@ -213,6 +217,9 @@ def main():
         kept = forms["f8"]
         assert bc.calibrate_form_levels(forms, items) == 1
         assert forms["f8"][2] == "A2" and kept[2] == "B1" and forms["f9"][2] == "C1" and forms["k"][2] == "B1"
+        # уровень по колодам: λέει Stanza ставит под «λέγω» — это λέω из колоды
+        decks = {bc.level_key(k): "A1" for k in ("λέω", "πάντα")}
+        assert bc.deck_level(decks, "λέγω") == "A1" and bc.deck_level(decks, "παν") == "A1" and bc.deck_level(decks, "γράφω") is None
 
         assert FakeClient.bad == 1, "негодная пачка — один раз"
         assert book["sentences"][1][2] == "перевод 1", "после негодной пачки — по одному предложению"

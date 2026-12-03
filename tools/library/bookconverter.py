@@ -1531,6 +1531,17 @@ def level_key(head: str) -> str:
     return fold(canon_lemma(bare_lemma(head).lower())).strip()
 
 
+# Леммы, которые Stanza ставит не так, а слово — из колод: λέει → «λέγω» (λέω), πάντα → «το παν», έπρεπε → «πρέπω».
+# Только для уровня: ключ леммы в книге не меняется.
+LEVEL_ALIASES = {"λέγω": "λέω", "παν": "πάντα", "πρέπω": "πρέπει"}
+
+
+def deck_level(decks: dict[str, str], head: str) -> str | None:
+    """Уровень слова по колодам игры (с поправкой на леммы Stanza — LEVEL_ALIASES) или None."""
+    key = level_key(head)
+    return decks.get(key) or decks.get(LEVEL_ALIASES.get(key, ""))
+
+
 def deck_levels() -> dict[str, str]:
     """Уровни из встроенных колод игры: слово (и выражение) → самый ранний уровень, где оно есть."""
     path = REPO_DIR / "content" / "ru" / "words.js"
@@ -1570,7 +1581,7 @@ def run_levels(lemma_info: dict, phrases: list[dict], config: dict, cache: Cache
     for target, head, ru in targets:
         if not head or not pure_greek(head):
             continue
-        known = decks.get(level_key(head))
+        known = deck_level(decks, head)
         if known:
             target["level"] = known
             from_decks += 1
@@ -1940,10 +1951,11 @@ def level_top(level) -> int:
     return LEVELS.index(parts[-1]) if parts else -1
 
 
-def text_level(data: dict) -> dict | None:
-    """Уровень текста по словарю — как textLevel() в core/reading/owntext.js: самый низкий уровень, при котором знакомы
-    95% слов текста (98% — свободно). Уровень слова в тексте — наибольший из уровня леммы и уровня формы;
-    имена и слова без уровня не считаются. Ципф: частых A1–A2 много в любом тексте, решает «хвост» редких."""
+def level_counts(data: dict) -> dict[str, int]:
+    """Сколько слов текста какого уровня: {"A1": 350, "A2": 18, …} — в каталог (levels). Уровень текста по этим числам
+    считает библиотека — OwnText.levelOf (core/reading/owntext.js), тот же расчёт, что в читалке; подсчёт — как
+    OwnText.countLevels, tests/library.test.js сверяет оба по всем книгам. Уровень слова в тексте — наибольший из уровня
+    леммы и уровня формы; имена и слова без уровня не считаются."""
     text, lemmas, forms = data.get("text", ""), data.get("lemmas", {}), data.get("forms", {}) or {}
     counts = [0] * len(LEVELS)
     for w in data.get("words", []):
@@ -1954,15 +1966,7 @@ def text_level(data: dict) -> dict | None:
             continue
         form = level_top((forms.get(form_key(text[w["start"]:w["end"]], w["key"])) or ["", "", ""])[2])
         counts[max(lemma, form)] += 1
-    total = sum(counts)
-    if total < 15:
-        return None
-    acc, level, fluent = 0, "", ""
-    for i, name in enumerate(LEVELS):
-        acc += counts[i]
-        level = level or (name if acc / total >= 0.95 else "")
-        fluent = fluent or (name if acc / total >= 0.98 else "")
-    return {"level": level or "C2", "fluent": fluent or "C2"}
+    return {name: n for name, n in zip(LEVELS, counts) if n}
 
 
 def catalog_entry(book: dict, data: dict) -> dict:
@@ -1976,7 +1980,7 @@ def catalog_entry(book: dict, data: dict) -> dict:
         "lemmas": len(data.get("lemmas", {})),
         "phrases": len(data.get("phrases", [])),
         "complete": bool((data.get("meta") or {}).get("complete", True)),
-        "estimate": text_level(data),
+        "levels": level_counts(data),
         "updated": str((data.get("meta") or {}).get("created", ""))[:10],
     })
     return entry
@@ -1999,6 +2003,9 @@ def rebuild_site(books: list[dict]) -> None:
                 log(f"⚠ {path}: {exc} — пропускаю")
     site_dict = build_site_dict(built)
     stats = {k: len(site_dict[k]) for k in ("forms", "lemmas", "phrases")}
+    # отметка словаря: меняется с любой его правкой (уровни, переводы) — адрес dict.js для кеша браузера, а полка
+    # «Мои тексты» по ней видит, что сводки своих текстов пора пересчитать (library/library.js)
+    stats["stamp"] = hashlib.sha1(encode_data(site_dict).encode("utf-8")).hexdigest()[:10]
     public = [catalog_entry(b, d) for b, d in built if b["public"]]
     private = [catalog_entry(b, d) for b, d in built if not b["public"]]
     write_js(LIB_DIR / "catalog.js", "Каталог библиотеки. Создаётся tools/library/bookconverter.py.",

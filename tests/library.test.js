@@ -49,7 +49,9 @@ test('библиотека: каталог и словарь сайта на м�
   const cat = readJs('catalog.js'), dict = readJs('dict.js');
   assert.ok(cat.books.length >= 1 && cat.books.every(b => b.license), 'у книги сайта есть license');
   for (const b of cat.books) assert.ok(fs.existsSync(path.join(LIB, 'books', b.id + '.js')), b.id);
-  assert.deepStrictEqual(cat.dict, { forms: Object.keys(dict.forms).length, lemmas: Object.keys(dict.lemmas).length, phrases: dict.phrases.length });
+  const { stamp, ...counts } = cat.dict;
+  assert.deepStrictEqual(counts, { forms: Object.keys(dict.forms).length, lemmas: Object.keys(dict.lemmas).length, phrases: dict.phrases.length });
+  assert.match(stamp, /^[0-9a-f]{10}$/, 'отметка словаря — для кеша dict.js и пересчёта «Моих текстов»');
   for (const [f, a] of Object.entries(dict.forms)) {
     assert.strictEqual(f, Own.fold(f), 'ключ формы — как fold()');
     assert.ok(!/PROPN/.test(a[1]), 'имя собственное в словаре: ' + f);
@@ -62,6 +64,18 @@ test('библиотека: каталог и словарь сайта на м�
   assert.ok(!('sentences' in dict) && !('text' in dict));
 });
 
+test('уровень на полке — тот же расчёт, что в читалке: числа слов по уровням в каталоге = подсчёт читалки по книге', () => {
+  const shelves = [['catalog.js', 'books']];
+  if (fs.existsSync(path.join(LIB, 'local', 'catalog.js'))) shelves.push(['local/catalog.js', 'local/books']);   // личная полка — только числа
+  for (const [catalog, dir] of shelves) {
+    for (const b of readJs(catalog).books) {
+      const counted = Own.countLevels(readJs(`${dir}/${b.id}.js`));
+      assert.deepStrictEqual(b.levels, counted, `${b.id}: пересобрать каталог (tools\\library\\convert.bat --all --offline)`);
+      assert.ok(!('estimate' in b), 'уровень полка считает сама (OwnText.levelOf), оценки в каталоге нет');
+    }
+  }
+});
+
 test('мои тексты: хранилище в браузере — сохранить, править, удалить, вернуть, перенос старого, копия и загрузка', () => {
   const mem = {};
   const storage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
@@ -71,6 +85,9 @@ test('мои тексты: хранилище в браузере — сохра
   assert.ok(!('greek-reader:own-text' in mem) && S.migrate() === null, 'старый ключ перенесён один раз');
   const a = S.put({ title: '', text: 'Πρώτη γραμμή\nκαι άλλη', stats: { known: 3, total: 4, phrases: 0 } });
   assert.strictEqual(a.title, 'Πρώτη γραμμή', 'название по умолчанию — первая строка');
+  assert.ok(S.setStats(a.id, { known: 4, total: 4, dict: 'x' }) && S.get(a.id).updated === a.updated && S.get(a.id).stats.dict === 'x',
+    'сводку полка пересчитывает без «изменён»');
+  assert.strictEqual(S.setStats('нет', {}), false);
   const b = S.put({ id: a.id, title: 'Моё', text: 'Νέο κείμενο' });
   assert.strictEqual(b.id, a.id); assert.strictEqual(b.created, a.created); assert.strictEqual(S.get(a.id).title, 'Моё');
   assert.strictEqual(S.list().length, 2);
@@ -190,7 +207,10 @@ test('уровень текста по словарю: покрытие 95% (п�
   for (let i = 0; i < 3; i++) add('γγ', 'c');
   add('δδ', 'd');                       // слово A1, но форма B1 — считается B1
   add('Νίκος', 'n', 'PROPN');           // имя не считается
-  const L = Own.textLevel({ text, words, lemmas, forms: { 'δδ|d': ['аорист', 'x', 'B1'] } });
+  const raw = { text, words, lemmas, forms: { 'δδ|d': ['аорист', 'x', 'B1'] } };
+  assert.deepStrictEqual(Own.countLevels(raw), { A1: 90, A2: 6, B1: 4 });
+  const L = Own.textLevel(raw);
+  assert.deepStrictEqual(L, Own.levelOf({ A1: 90, A2: 6, B1: 4 }), 'читалка и полка — один расчёт по числам слов');
   assert.strictEqual(L.total, 100);
   assert.strictEqual(L.level, 'A2'); assert.strictEqual(L.fluent, 'B1');
   assert.ok(Math.abs(L.coverage.A2 - 0.96) < 1e-9);
@@ -198,11 +218,23 @@ test('уровень текста по словарю: покрытие 95% (п�
   assert.deepStrictEqual(L.ladder.map(r => [r.level, r.ease, r.every]), [['A1', 'hard', 10], ['A2', 'fair', 25], ['B1', 'easy', null]]);
   assert.deepStrictEqual([0.99, 0.97, 0.92, 0.85, 0.5].map(Own.ease), ['easy', 'fair', 'hard', 'gist', 'none']);
   assert.deepStrictEqual([0.83, 0.99, 0.9914].map(Own.every), [6, 100, 120]);
+  // «A1+» — между уровнями: 95% набирается на A2, но на A1 знакомо уже 90%
+  assert.strictEqual(L.label, 'A1+');
+  assert.strictEqual(Own.levelLabel({ A1: 0.89, A2: 0.96 }, 'A2'), 'A2');
+  assert.strictEqual(Own.levelLabel({ A1: 0.97 }, 'A1'), 'A1');
+  assert.strictEqual(Own.levelLabel({ A1: 0.6, A2: 0.85, B1: 0.94, B2: 0.97 }, 'B2'), 'B1+');
+  assert.deepStrictEqual(['A1', 'A1+', 'A2', 'B1+', 'x', ''].map(Own.labelRank), [0, 0.5, 1, 2.5, -1, -1]);
   const V = LibText.reader.levels;
-  assert.strictEqual(V.line(L, V.pct), 'уровень A2 (96%) · A1 90%', 'сверху — уровень текста и те, что ниже');
+  assert.strictEqual(V.title(L), 'Уровень текста: A1+ (между A1 и A2)');
+  assert.strictEqual(V.summary(L), 'на A1 знакомо 90% слов, на A2 — 96%, на B1 — 100%');
+  assert.strictEqual(LibText.shelf.levelTip(L), 'По словарю сайта: на A1 знакомо 90% слов, на A2 — 96%, на B1 — 100%.');
+  assert.deepStrictEqual(V.rules('A1', 'A2').map(r => r[0]), ['A1', 'A1+', 'A2']);
+  assert.strictEqual(V.unknown({ known: 346, total: 373 }), 'Не распознано 27 из 373 слов (7%) — они подчёркнуты пунктиром и в уровень не входят.');
+  assert.strictEqual(V.unknown({ known: 21, total: 21 }), 'Все 21 слово нашлись в словаре сайта.');
   assert.strictEqual(V.pct(0.29), '29%'); assert.strictEqual(V.pct(0.986), '98%', 'вниз до целого: 98% — не раньше, чем есть');
   assert.strictEqual(V.row(L.ladder[0], V.pct, V.ease.hard), 'знакомо 90% слов, незнакомо каждое 10-е: ' + V.ease.hard);
   assert.strictEqual(Own.textLevel({ text: 'α', words: [], lemmas: {} }), null, 'слишком мало слов — уровня нет');
+  assert.strictEqual(Own.levelOf(undefined), null, 'старый каталог без чисел — уровня нет');
 });
 
 // ---------- логика читалки без страницы (core/reading): книга, карточки, перенос, экспорт — на демо-книге ----------

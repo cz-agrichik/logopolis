@@ -15,10 +15,20 @@
 
   const site = (window.GREEK_LIBRARY && window.GREEK_LIBRARY.books) || [];
   const local = ((window.GREEK_LIBRARY_LOCAL && window.GREEK_LIBRARY_LOCAL.books) || []).map(b => ({ ...b, local: true }));
-  // полка — по уровню: сначала A1, потом A2 и выше, без уровня — в конце; внутри уровня — как в каталоге, сайт раньше личной
-  const rank = b => { const r = ReaderWords.levelTop(b.level); return r < 0 ? 99 : r; };
+  // уровень книги — тот же расчёт, что в читалке (OwnText.levelOf): по числу слов каждого уровня, которое конвертер
+  // пишет в каталог (levels); «A1+» — между A1 и A2. Нет чисел (каталог старый) — уровня нет, до пересборки.
+  const levelOf = b => OwnText.levelOf(b.levels);
+  const labelOf = b => { const t = levelOf(b); return t ? t.label : ""; };
+  // полка — по уровню: A1, A1+, A2…; без уровня — в конце; внутри уровня — как в каталоге, сайт раньше личной
+  const rank = b => { const r = OwnText.labelRank(labelOf(b)); return r < 0 ? 99 : r; };
   const books = [...site, ...local].sort((a, b) => rank(a) - rank(b));
   const dictStats = (window.GREEK_LIBRARY && window.GREEK_LIBRARY.dict) || {};
+  // отметка словаря сайта (меняется при каждой пересборке книг): адрес dict.js для кеша браузера и свежесть сводок «Моих текстов»
+  const dictVersion = String(dictStats.stamp || dictStats.forms || "");
+  const dictUrl = `dict.js?v=${encodeURIComponent(dictVersion)}`;
+  /** Сводка своего текста для полки: те же числа, по которым читалка считает уровень (OwnText.countLevels), и чей словарь. */
+  const ownStats = data => ({ known: data.meta.known, total: data.meta.total, phrases: data.phrases.length,
+    levels: OwnText.countLevels(data), dict: dictVersion });
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -38,11 +48,10 @@
     } else {
       shelf.innerHTML = books.map(b => {
         const facts = [
-          b.level && `<span class="chip">${esc(b.level)}</span>`,
+          levelOf(b) && `<span class="chip" title="${esc(S.levelTip(levelOf(b)))}">${esc(S.level(labelOf(b)))}</span>`,
           b.chapters > 1 && S.chapters(b.chapters),
           S.words(b.words),
           b.phrases && S.phrases(b.phrases),
-          b.estimate && `<span title="${S.estimateTip(esc(b.estimate.level), esc(b.estimate.fluent))}">${S.estimate(esc(b.estimate.level))}</span>`,
           !b.complete && S.incomplete,
           b.local && `<span class="chip chip--local" title="${S.localTip}">${S.local}</span>`,
         ].filter(Boolean).join(" · ");
@@ -67,12 +76,12 @@
     let list = [];
     try { list = store ? store.list() : []; } catch (error) { list = []; }
     const card = t => {
-      const st = t.stats || {};
+      const st = t.stats || {}, level = OwnText.levelOf(st.levels);
       const excerpt = Array.from(t.text.replace(/\s+/g, " ").trim()).slice(0, 140).join("");
       const facts = [
         st.total != null && S.words(st.total),
         st.total && O.known(Math.round(st.known / st.total * 100)),
-        st.level && O.level(st.level),
+        level && `<span class="chip" title="${esc(S.levelTip(level))}">${esc(O.level(level.label))}</span>`,
         st.phrases && S.phrases(st.phrases),
         O.changed(t.updated),
       ].filter(Boolean).join(" · ");
@@ -107,9 +116,22 @@
     }
   }
 
+  // словарь сайта сменился (книги пересобраны) или сводка старая — пересчитать её, как посчитает читалка
+  async function refreshOwnStats() {
+    let stale = [];
+    try { stale = store.list().filter(t => !t.stats || t.stats.dict !== dictVersion); } catch (error) { return; }
+    if (!stale.length || !dictVersion) return;
+    try { await loadScript(dictUrl); } catch (error) { return; }
+    try {
+      for (const t of stale) store.setStats(t.id, ownStats(OwnText.build(t.text, window.GREEK_DICT, t.title, O.untitled)));
+    } catch (error) { return; }
+    renderOwnShelf();
+  }
+
   function setupOwnShelf() {
     if (!store) return;
     renderOwnShelf();
+    refreshOwnStats();
     $("#own-shelf").addEventListener("click", event => {
       const del = event.target.closest("[data-own-del]");
       if (!del) return;
@@ -196,7 +218,7 @@
       if (id && !saved) status.textContent = O.noSuchText;
     }
     go.disabled = true;
-    const ready = loadScript(`dict.js?v=${encodeURIComponent(String(dictStats.forms || ""))}`);
+    const ready = loadScript(dictUrl);
     if (editing) status.textContent = status.textContent || O.loadingDict;
     try {
       await ready;
@@ -208,13 +230,14 @@
     go.disabled = false;
     if (status.textContent === O.loadingDict) status.textContent = "";
 
-    const read = (item, note) => {
+    // note — «сохранено» (всплывает и уходит); warning — текст не сохранился (плашка над текстом остаётся)
+    const read = (item, note, warning) => {
       const data = OwnText.build(item.text, window.GREEK_DICT, item.title, O.untitled);
       $("#own").hidden = true;
       document.body.classList.remove("own-mode");
       const again = $("#own-again");
       if (item.id) { again.href = `read.html?own=${encodeURIComponent(item.id)}&edit`; again.hidden = false; }
-      window.GreekReader.start(data, { notice: (note ? note + " " : "") + O.summary(data.meta, data.phrases.length, OwnText.textLevel(data)) });
+      window.GreekReader.start(data, { toast: note, notice: warning });
       window.scrollTo(0, 0);
       return data;
     };
@@ -241,18 +264,17 @@
       }
       const draft = { id: saved ? saved.id : null, title: name.value, text };
       const data = OwnText.build(text, window.GREEK_DICT, name.value.trim() || undefined, O.untitled);
-      const level = OwnText.textLevel(data);
-      const stats = { known: data.meta.known, total: data.meta.total, phrases: data.phrases.length, level: level ? level.level : "" };
+      const stats = ownStats(data);
       let item = null;
-      let note = "";
+      let note = "", warning = "";
       try {
         item = store.put({ ...draft, stats });
         history.replaceState(null, "", `read.html?own=${encodeURIComponent(item.id)}`);
         note = window.LibrarySync && window.LibrarySync.signedIn() ? O.savedAccount : O.savedHere;
       } catch (error) {
-        note = error && error.limit ? O.notSaved(O.errorText(error)) : O.storageFail;
+        warning = error && error.limit ? O.notSaved(O.errorText(error)) : O.storageFail;
       }
-      read(item || { title: data.title, text }, note);
+      read(item || { title: data.title, text }, note, warning);
     });
   }
 
