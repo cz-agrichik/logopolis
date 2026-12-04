@@ -900,7 +900,7 @@ tools/       ИНСТРУМЕНТЫ (не часть игры): проверка
     (см. «Список игроков» ниже).
   - **Политика конфиденциальности** — `privacy.html` (https://grecheskiy.com/privacy.html): на неё ссылаются экран входа Google
     (Google Cloud → Google Auth Platform → Branding → Privacy policy link), окно входа и статья «Вход и прогресс». Меняются данные
-    (синхронизация, новые сервисы) — обновить текст и дату. Контакт — grichikandrey@gmail.com (автор разрешил его публиковать).
+    (синхронизация, новые сервисы) — обновить текст и дату. Контакт — поддержка в Telegram: https://t.me/grecheskiycomsupport.
   - **Список игроков** — Firestore проекта `logos-cyprus`, коллекция `users`, документ на аккаунт. Ключ — **главный id аккаунта**
     (`accountId`, `Account.accountIdOf`), один для любого способа входа и одинаковый на всех устройствах: `google:<uid в Firebase>`
     или `telegram:<номер в Telegram>`. Поля: `accountId`, `provider` (`google`/`telegram`), `name` — имя в игре (до 40 знаков, меняется в окне «Вход и прогресс» → «✎ изменить имя»),
