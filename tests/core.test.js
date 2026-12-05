@@ -739,8 +739,9 @@ test('колоды v4: большую колоду A1 поделили надв�
   // в v11 — по 100 слов учебника в A1, A2 и B1
   // в v12 — чистка A1 по tools/words/LEVELS.md: 66 слов учебника, не прошедших «тест взрослого новичка», — в A2
   // в v13 — весь остаток A1 учебника (316 слов): A1 15 (+2 сотни для полноты ряда), A2 127 (+1), B1 40, отсеяно 134
+  // в v14 — слова наших рассказов библиотеки (tools/words/additions_v14.py): A1 3, A2 42, B1 32; ещё 10 правок — подсказки и перевод
   const lvl = l => s.decks.filter(d => D.levelOf(d) === l).reduce((t, d) => t + d.cards.length, 0);
-  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [682, 1150, 898]);
+  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1192, 930]);
   assert.ok(s.decks.filter(d => D.levelOf(d)).every(d => d.cards.length >= 15 && d.cards.length <= 70));
 });
 
@@ -811,7 +812,7 @@ test('колоды v7: +100 слов B1 и четыре тематические
   assert.equal(D.ensureBuiltins(s), NEWD.length, 'добавились все новые колоды B1');
   const deck = id => s.decks.find(d => d.id === id);
   assert.ok(NEWD.every(id => deck(id).active && D.levelOf(deck(id)) === 'B1'), 'B1 включён — новые колоды B1 тоже');
-  assert.deepEqual(NEWD.map(id => deck(id).cards.length), [19, 18, 20, 16]);   // в v8, v9, v11 и v13 — ещё слова из библиотеки и учебника
+  assert.deepEqual(NEWD.map(id => deck(id).cards.length), [23, 18, 20, 16]);   // в v8, v9, v11, v13 и v14 — ещё слова из библиотеки и учебника
   assert.ok(deck('b1-verbs').cards.some(c => c.front === 'αναλύω') && [deck('b1-conn'), deck('b1-conn2')].some(d => d.cards.some(c => c.front === 'σύμφωνα με')));
 });
 
@@ -1675,7 +1676,7 @@ test('обучение «Первые шаги»: предложение нов�
   const s = G.state, J = x => JSON.parse(JSON.stringify(x));   // объекты из vm-контекста — сравниваем как JSON
   assert.deepEqual(J(s.tutorial), { offer: true }, 'новой игре обучение предлагают');
   assert.equal(G.tutorialOn(), false);
-  assert.deepEqual(J(STEPS.map(S => S.id)), ['gather', 'res', 'field', 'flow', 'lumber', 'quarry', 'house', 'study', 'rite', 'tech', 'pedia', 'library']);
+  assert.deepEqual(J(STEPS.map(S => S.id)), ['gather', 'res', 'field', 'flow', 'lumber', 'quarry', 'house', 'study', 'rite', 'tech', 'pedia', 'wonder', 'epoch', 'newgame', 'school', 'library']);
   const tileOf = t => G.map.find(x => x.t === t && !G.buildingAt(x.x, x.y));
   G.gather(tileOf('forest'));   // собранное до старта не в счёт
   G.tutorialStart(5);
@@ -1723,10 +1724,17 @@ test('обучение «Первые шаги»: предложение нов�
   const got = G.tutorialCheck(7);
   assert.deepEqual(J(got.map(g => g.id)), ['lumber', 'quarry', 'study', 'rite', 'tech']);
   assert.equal(s.logos, l1 + 5 * R);
-  // Кипропедию отмечает интерфейс (открыли — шаг пройден, с наградой), библиотека — пояснение «на потом»
+  // Кипропедию отмечает интерфейс (открыли — шаг пройден, с наградой); дальше — пояснения без награды:
+  // чудо эпохи, цель эпохи, «Новая игра», настройки учёбы и библиотека «на потом»
   assert.equal(G.tutorialCurrent().id, 'pedia');
   assert.deepEqual(J(G.tutorialAck('library')), [], 'библиотеку — только в свою очередь');
   assert.deepEqual(J(G.tutorialAck('pedia')), [{ id: 'pedia', logos: R }]);
+  assert.deepEqual(J(G.tutorialAck('epoch')), [], 'цель эпохи — после чуда, не раньше');
+  for (const id of ['wonder', 'epoch', 'newgame', 'school']) {
+    assert.equal(G.tutorialCurrent().id, id);
+    assert.deepEqual(J(G.tutorialAck(id)), [{ id, logos: 0 }]);
+  }
+  assert.ok(s.tutorial.on, 'до библиотеки обучение ещё идёт');
   assert.deepEqual(J(G.tutorialAck('library')), [{ id: 'library', logos: 0 }]);
   assert.ok(s.tutorial.finished && !s.tutorial.on, 'все шаги — обучение закончено');
   assert.equal(s.log[0].k, 'tutorialDone');

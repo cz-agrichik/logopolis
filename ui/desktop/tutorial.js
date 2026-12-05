@@ -138,13 +138,17 @@ const Tutorial = {
     const S = Game.tutorialCurrent();
     if (!S) return '';
     const L = T.steps[S.id], prize = Game.tutorialReward(S);
-    const folded = this.folded || (UI.compact() && !!UI.placing);   // телефон: пока выбирают клетку, карточка — одной строкой
+    // телефон: пока выбирают клетку, карточка — одной строкой; панель открыта на пояснении (чудо, «Эпоха») — тоже одной строкой,
+    // с «Понятно» в ней: иначе кнопку закрыла бы панель (текст игрок прочитал, пока панель была закрыта)
+    const sheet = UI.compact() && S.info && UI.drawerOpen();
+    const folded = this.folded || (UI.compact() && !!UI.placing) || sheet;
     const dots = TUTORIAL_STEPS.map(x => `<i class="${t.done.includes(x.id) ? 'ok' : x === S ? 'now' : ''}" title="${esc(T.steps[x.id].title)}"></i>`).join('');
     return `<div class="tut-head"><b>🎓 ${esc(T.name)}</b><span class="tut-dots">${dots}</span>
         <button class="tut-btn" data-tut="fold" title="${this.folded ? 'Развернуть' : 'Свернуть'}">${this.folded ? '▸' : '▾'}</button>
         <button class="tut-btn" data-tut="skip" title="Пропустить обучение">✕</button></div>
       <div class="tut-body">
-        <div class="tut-title"><span class="tut-ic">${L.icon}</span><span>${esc(L.title)}</span>${prize ? `<span class="tut-prize">λ +${prize}</span>` : ''}</div>
+        <div class="tut-title"><span class="tut-ic">${L.icon}</span><span>${esc(L.title)}</span>${prize ? `<span class="tut-prize">λ +${prize}</span>` : ''}${sheet && !this.folded
+          ? `<button class="btn small gold tut-ack-inline" data-tut="ack" data-step="${S.id}">Понятно →</button>` : ''}</div>
         ${folded ? '' : `<div class="tut-text">${esc(L.text)}</div><div class="tut-extra"></div>
         ${S.info ? `<div class="tut-acts"><button class="btn small gold" data-tut="ack" data-step="${S.id}">Понятно →</button></div>` : ''}`}
       </div>`;
@@ -176,7 +180,22 @@ const Tutorial = {
       const p = this.techPick();
       return p ? `Например, «${esc(p.T.name)}». ${p.st.ok ? '' : this.lackText(p.st.reason)}` : '';
     }
+    if (S.id === 'wonder') {   // чудо этой эпохи и его цена в λ
+      const sp = this.wonderPick();
+      if (!sp) return '';
+      const st = Game.buildStatus(sp);
+      return `Чудо этой эпохи — «${esc(Cat.bld[sp].name)}»${st.done ? ' — уже стоит в городе!' : st.logos ? `: λ ${st.logos}.` : '.'}`;
+    }
+    if (S.id === 'epoch') {   // сколько условий перехода уже выполнено
+      const reqs = Game.epochReqs();
+      return reqs ? `Выполнено условий: ${reqs.filter(r => r.ok).length} из ${reqs.length}.` : '';
+    }
     return '';
+  },
+  /** Главное чудо текущей эпохи (нужно для перехода): первое, которого ещё нет; все есть — первое из нужных; нет перехода — null. */
+  wonderPick() {
+    const a = EPOCHS[Game.state.epoch].advance, list = (a && a.specials) || [];
+    return list.find(t => !Game.owned(t)) || list[0] || null;
   },
   lackText(r) {
     if (!r) return '';
@@ -252,6 +271,13 @@ const Tutorial = {
     }
     if (S.id === 'flow') { const r = Game.rates[S.res] || 0; return { el: this.resCell(S.res), say: r > 0.05 ? `${fmtRate(r)} в секунду — само!` : 'Смотри сюда', key: 'flow' }; }
     if (S.id === 'pedia') return { el: $('#pediaBtn'), say: 'Жми «?»', key: 'pedia' };
+    if (S.id === 'wonder') {   // главное чудо эпохи — карточка во вкладке «Строить»
+      const sp = this.wonderPick();
+      return sp ? inTab('build', `[data-sp="${sp}"]`, 'Чудо эпохи') : null;
+    }
+    if (S.id === 'epoch') return inTab('epoch', Game.epochReqs() ? '.reqs' : '.epoch-card', 'Цель эпохи');
+    if (S.id === 'newgame') return inTab('epoch', '[data-school="reset"]', 'Новая игра');
+    if (S.id === 'school') return { el: $('#schoolBtn'), say: 'Учёба — здесь', key: 'school' };
     if (S.id === 'library') return { el: $('#libBtn'), say: 'Библиотека — на потом', key: 'library' };
     if (S.info) return { el: $('#resources'), say: 'Ваши запасы', key: 'res' };
     if (S.build) {
