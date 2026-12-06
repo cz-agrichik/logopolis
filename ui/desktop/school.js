@@ -47,7 +47,7 @@ const School = {
   close(silent) {
     if ($('#school').classList.contains('hidden')) return;
     $('#school').classList.add('hidden');
-    if (!silent) { Learn.save(); UI.renderAll(); }
+    if (!silent) { Learn.save(); UI.renderAll(); Dash.render(true); }
   },
   isOpen() { return !$('#school').classList.contains('hidden'); },
 
@@ -310,11 +310,11 @@ const School = {
 
   s_reset() {
     return `<h2>Сброс</h2>
-      <div class="reset-card">
+      ${Game.studyView() ? '' : `<div class="reset-card">
         <b>Начать город заново</b>
         <p class="dim">Город, знания, обряды и Логос начнутся с медно-каменного века. Колоды, выученные слова, настройки и журнал занятий останутся.</p>
         <button class="btn small ghost" data-newgame>🏛️ Новая игра</button>
-      </div>
+      </div>`}
       <div class="reset-card">
         <b>Сбросить обучение</b>
         <p class="dim">Все слова снова станут новыми, журнал и статистика обнулятся. Колоды и настройки останутся, город — тоже.

@@ -23,6 +23,62 @@ Object.assign(Decks, {
     while (keys.length > LEARN_LOG_DAYS) delete log[keys.shift()];
   },
 
+  // ---------- сводки для дэшборда учёбы (ui/desktop/dash.js) ----------
+  /** Группа колод одной строкой: разных слов (слово из двух колод — одно), новых, учатся, выучено, пора повторить. */
+  groupStats(state, decks, now = Date.now()) {
+    const t = { words: 0, fresh: 0, learning: 0, learned: 0, due: 0 };
+    for (const k of this.wordSet(decks)) {
+      const p = this.progAt(state, k);
+      t.words++;
+      if (!p) t.fresh++;
+      else if (this.isLearned(p)) t.learned++;
+      else t.learning++;
+      if (p && p.due <= now) t.due++;
+    }
+    return t;
+  },
+  /** Память: все начатые слова — сколько ещё заучивается и сколько выучено на каждой ступени повторения
+   *  (ступень — номер интервала: при «обычно» — час, день, две недели, три месяца; дальше — с последним). */
+  memory(state) {
+    const iv = this.intervals(state), levels = iv.map(() => 0);
+    let learning = 0;
+    for (const k of Object.keys(state.progress)) {
+      const p = this.progAt(state, k);
+      if (!p) continue;
+      if (this.isLearned(p)) levels[Math.min(p.rev, iv.length - 1)]++;
+      else learning++;
+    }
+    return { learning, levels, intervals: iv };
+  },
+  /** Последние n дней журнала, от старых к сегодняшнему: { key, t, a, r, n, l, x, rounds } (без занятий — нули). */
+  days(state, n = 14, now = Date.now()) {
+    const log = state.learnLog || {}, out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const t = now - i * DAY, key = dayKey(t), d = log[key] || {};
+      out.push({ key, t, a: d.a || 0, r: d.r || 0, n: d.n || 0, l: d.l || 0, x: d.x || 0, rounds: d.rounds || 0 });
+    }
+    return out;
+  },
+  /** Дней подряд с занятиями, считая сегодня; сегодня ещё не занимались — серия жива со вчерашнего дня. { days, today } */
+  streak(state, now = Date.now()) {
+    const log = state.learnLog || {}, on = t => (log[dayKey(t)] || {}).a > 0;
+    const today = on(now);
+    let days = 0;
+    for (let t = today ? now : now - DAY; on(t) && days < LEARN_LOG_DAYS; t -= DAY) days++;
+    return { days, today };
+  },
+  /** Трудные слова: с ошибками, по «ошибок минус пятая часть верных» (как фильтр «Трудные» в «Обучении»), не больше n. */
+  hardest(state, n = 6) {
+    const seen = new Set(), out = [];
+    for (const d of state.decks) for (const c of d.cards) {
+      const k = this.pkey(c), p = this.progAt(state, k);
+      if (seen.has(k) || !p || !(p.wrong > 0)) continue;
+      seen.add(k);
+      out.push({ card: c, p, score: p.wrong - (p.right || 0) * 0.2 });
+    }
+    return out.sort((a, b) => b.score - a.score).slice(0, n);
+  },
+
   /** Сколько карточек станет «пора повторить» в ближайшие ms. */
   dueWithin(state, ms) {
     const now = Date.now();

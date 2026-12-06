@@ -20,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <!-- Версия файлов для сброса кэша браузера: после любого изменения кода поднимите ОДНО число — ASSET_V ниже.
        Скрипты и стили подключаются с ?v=ASSET_V; список скриптов — ASSETS в конце страницы (порядок важен). -->
-  <script>var ASSET_V = 172;</script>
+  <script>var ASSET_V = 173;</script>
   <script>
     document.write('<link rel="stylesheet" href="ui/desktop/styles.css?v=' + ASSET_V + '">');
     document.write('<link rel="stylesheet" href="ui/desktop/phone.css?v=' + ASSET_V + '">');   // телефон — поверх компьютерной раскладки
@@ -77,6 +77,8 @@
       </nav>
       <div id="panel"></div>
     </aside>
+    <!-- «Только учёба» (Game.state.view): вместо карты и вкладок — дэшборд учёбы (ui/desktop/dash.js); город при этом работает -->
+    <section id="dash" class="dash hidden" aria-label="Учёба"></section>
     <!-- телефон: вкладки — полоской у правого края, панель выезжает поверх карты -->
     <nav id="rail" class="rail" aria-label="Панели">
       <button data-tab="build"><i>🔨</i><span>Строить</span></button>
@@ -167,6 +169,7 @@
       'ui/desktop/study.js',
       'ui/desktop/pedia.js',
       'ui/desktop/school.js',
+      'ui/desktop/dash.js',
       'ui/desktop/tutorial.js',
       'ui/desktop/account.js',
       'ui/desktop/phone.js',

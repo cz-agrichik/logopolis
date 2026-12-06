@@ -262,6 +262,38 @@ body.up-mode .tile.up-max::before { content: '★'; position: absolute; left: 2p
   .tut-title { font-size: 14px; margin-top: 3px; }
   .tut-acts { margin-top: 6px; }
   .tut-say { font-size: 12.5px; padding: 4px 9px; }
+  /* тур по учёбе — полосой внизу экрана, над дэшбордом */
+  .tour-card { top: auto; bottom: 6px; left: 6px; right: 6px; width: auto; max-height: 46vh; overflow-y: auto; }
+
+  /* ---------- «Только учёба»: дэшборд — одной колонкой; в шапке — λ и «Учиться» ---------- */
+  body.view-study .top-tools { margin-left: 0; }
+  body.view-study #studyBtn { margin-left: auto; }
+  .dash { padding: 12px 10px 190px; }
+  .dash-grid { gap: 10px; }
+  .d-card { padding: 12px 12px 10px; border-radius: 12px; }
+  .d-hero::before, .d-lib::before { left: 10px; right: 10px; top: 4px; }
+  .d-hi { font-size: 24px; }
+  .d-cap .greek { font-size: 17px; }
+  .d-go { flex-direction: column; align-items: stretch; gap: 8px; margin: 12px 0 10px; }
+  .d-go-btn { width: 100%; font-size: 18px; padding: 12px 16px; }
+  .d-today { flex-direction: column; gap: 8px; }
+  .d-streak { flex-direction: row; gap: 8px; min-width: 0; justify-content: flex-start; padding: 6px 12px; }
+  .d-streak small { text-align: left; }
+  .dash .kpis { gap: 6px; }
+  .dash .kpi { padding: 6px 7px; min-width: 0; }
+  .dash .kpi b { font-size: 17px; }
+  .dash .kpi small { font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
+  .d-lnum b { font-size: 32px; }
+  .d-lv { grid-template-columns: 72px minmax(0, 1fr) 66px 34px; gap: 6px; font-size: 12px; }
+  .d-mrow { grid-template-columns: 82px minmax(0, 1fr) 34px; gap: 8px; font-size: 12px; }
+  .d-chart { gap: 3px; height: 120px; }
+  .d-col small { font-size: 9px; bottom: -17px; }
+  .d-bar-v { font-size: 10px; }
+  .d-mock { grid-template-columns: minmax(0, 1fr); }
+  .mk-margin { margin-top: 0; }
+  .d-hw { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; font-size: 13px; }
+  .acc-view-opts { grid-template-columns: 1fr; }
+  .wc-study { flex-direction: column; align-items: stretch; }
 }
 
 /* узкий телефон (iPhone SE: 320–360 px): шапка и нижняя панель — плотнее */

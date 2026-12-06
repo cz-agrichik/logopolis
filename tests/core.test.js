@@ -1749,6 +1749,85 @@ test('обучение «Первые шаги»: предложение нов�
   assert.deepEqual(J(G2.tutorialCheck(3)), []);
 });
 
+test('вид «Только учёба»: путь с первого экрана, тур по учёбе, обучение игре — потом; город тот же, «Новая игра» вид не трогает', () => {
+  const C = fresh();
+  const G = C.get('Game'), TOUR = C.get('STUDY_TOUR_STEPS');
+  const s = G.state, J = x => JSON.parse(JSON.stringify(x));
+  assert.equal(G.studyView(), false, 'новая игра — вид «Игра»');
+  assert.ok(G.tourPending(), 'тур по учёбе ещё не показывали');
+  assert.deepEqual(J(TOUR.map(S => S.id)), ['dash', 'round', 'progress', 'pace', 'library', 'cards', 'margin', 'own', 'export', 'game']);
+  const lex = require('fs').readFileSync(require('path').join(__dirname, '..', 'content/ru/lexicon.js'), 'utf8');
+  for (const S of TOUR) assert.ok(new RegExp(`\\n      ${S.id}: \\{ icon:`).test(lex.slice(lex.indexOf('studyTour: {'))), `текст шага тура «${S.id}» — в lexicon.js`);
+  // путь «Только учёба»: вид — учёба, тур идёт, обучение игре отложено
+  assert.deepEqual(J(G.studyPath(2)), { tour: true, tutorial: false });
+  assert.ok(G.studyView() && G.tourOn());
+  assert.deepEqual(J(s.tutorial), { offer: true, deferred: true });
+  assert.equal(G.tutorialOn(), false);
+  assert.equal(G.tourCurrent().id, 'dash');
+  assert.deepEqual(J(G.tourAck('progress', 2)), [], 'пояснение — только в свою очередь');
+  assert.deepEqual(J(G.tourAck('dash', 2)), ['dash']);
+  // раунд: считаются раунды после старта тура (r0 = 2); короткий — 4 задания
+  assert.equal(G.tourStep('round').round, 4);
+  assert.deepEqual(J(G.tourCheck(2)), []);
+  assert.deepEqual(J(G.tourCheck(3)), ['round']);
+  for (const S of TOUR.slice(2, -1)) assert.deepEqual(J(G.tourAck(S.id, 3)), [S.id]);
+  assert.ok(G.tourOn(), 'до последнего шага тур идёт');
+  assert.deepEqual(J(G.tourAck('game', 3)), ['game']);
+  assert.ok(s.tour.finished && !G.tourOn() && !G.tourPending());
+  // город всё это время — тот же: λ копятся, здания на месте
+  const l0 = s.logos; G.addLogos(10);
+  assert.equal(s.logos, l0 + 10);
+  // впервые в игру — положено обучение игре (интерфейс предложит); тур второй раз не начинается
+  assert.deepEqual(J(G.setView('game', 3)), { tour: false, tutorial: true });
+  assert.equal(G.studyView(), false);
+  assert.ok(!('view' in s), 'вид «Игра» — без поля');
+  G.tutorialStart(3);
+  assert.ok(G.tutorialOn() && !s.tutorial.deferred);
+  assert.deepEqual(J(G.setView('study', 3)), { tour: false, tutorial: false }, 'тур уже пройден');
+  assert.deepEqual(J(G.setView('game', 3)), { tour: false, tutorial: false }, 'обучение игре уже идёт');
+  // путь «Игра»: тур по учёбе — при первом входе в «Только учёбу»; пропустить — больше не начинается
+  const G2 = fresh().get('Game');
+  G2.tutorialStart(0);
+  assert.deepEqual(J(G2.setView('study', 5)), { tour: true, tutorial: false });
+  assert.equal(G2.state.tour.r0, 5);
+  G2.tourSkip();
+  assert.ok(G2.state.tour.skipped && !G2.tourOn());
+  G2.setView('game'); assert.deepEqual(J(G2.setView('study')), { tour: false, tutorial: false });
+  // «Новая игра» начинает город заново, а вид и тур остаются (сохранение — в память, без перезагрузки)
+  G2.io = { save() {}, load() { return null; }, remove() {}, restart() {} };
+  G2.newGame();
+  assert.ok(G2.studyView() && G2.state.tour.skipped && G2.state.tutorial.veteran);
+  G2.resetting = false;
+});
+
+test('сводки дэшборда учёбы: группа колод, память по ступеням, дни, серия, трудные слова', () => {
+  const C = fresh();
+  const D = C.get('Decks'), s = C.get('Learn').state, DAY = C.get('DAY'), J = x => JSON.parse(JSON.stringify(x));
+  const deck = s.decks.find(d => d.active), [a, b, c] = deck.cards, now = C.run('Date.now()');   // часы ядра — свои
+  // a — выучено (первая ступень), b — учится с ошибкой, c — выучено и ушло на вторую ступень
+  s.progress[D.pkey(a)] = { step: 3, rev: 0, due: now + DAY, right: 3, wrong: 0 };
+  s.progress[D.pkey(b)] = { step: 1, rev: -1, due: now - 1, right: 1, wrong: 2 };
+  s.progress[D.pkey(c)] = { step: 3, rev: 1, due: now + 5 * DAY, right: 5, wrong: 1 };
+  const g = D.groupStats(s, [deck, deck]);   // слово из двух колод — одно
+  assert.deepEqual(J(g), { words: deck.cards.length, fresh: deck.cards.length - 3, learning: 1, learned: 2, due: 1 });
+  const m = D.memory(s);
+  assert.equal(m.learning, 1);
+  assert.deepEqual(J(m.levels), [1, 1, 0, 0]);
+  assert.equal(m.intervals.length, 4);
+  // журнал: позавчера и вчера занимались, сегодня ещё нет — серия 2 дня, жива; сегодня ответили — 3
+  const key = t => C.run(`dayKey(${t})`);
+  s.learnLog = { [key(now - 2 * DAY)]: { a: 5, r: 4 }, [key(now - DAY)]: { a: 8, r: 8, l: 1 } };
+  assert.deepEqual(J(D.streak(s)), { days: 2, today: false });
+  s.learnLog[key(now)] = { a: 1, r: 1 };
+  assert.deepEqual(J(D.streak(s)), { days: 3, today: true });
+  delete s.learnLog[key(now - DAY)];
+  assert.deepEqual(J(D.streak(s)), { days: 1, today: true }, 'пропущенный день рвёт серию');
+  const days = D.days(s, 3);
+  assert.deepEqual(J(days.map(d => d.a)), [5, 0, 1], 'от старых к сегодняшнему, пустые дни — нулями');
+  // трудные: только с ошибками, сначала — где ошибок больше
+  assert.deepEqual(J(D.hardest(s).map(h => h.card.front)), [b.front, c.front]);
+});
+
 test('раунд карточек своей длины (короткий первый раунд обучения): 4 задания — два новых слова, знакомство и проверка', () => {
   const C = fresh();
   const L = C.get('Lesson'), LS = C.get('Learn').state;

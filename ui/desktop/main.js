@@ -18,7 +18,7 @@
   if (saved && boot.decksAdded) Game.state.log.unshift({ t: Date.now(), k: 'decksAdded', p: { n: boot.decksAdded } });
   Game.tick(0);
   // слова, запомненные в читалке библиотеки, — в колоду «Слова из чтения»
-  const syncReading = () => { if (!Session.lost && Reading.sync()) { Learn.save(); if (School.isOpen()) School.render(true); } };
+  const syncReading = () => { if (!Session.lost && Reading.sync()) { Learn.save(); if (School.isOpen()) School.render(true); Dash.render(true); } };
   syncReading();
 
   const away = saved ? Game.catchUp() : null;
@@ -28,6 +28,7 @@
   Tutorial.init();   // обучение «Первые шаги»: карточка задания и стрелка (новой игре его предложат после вступления)
   Account.load();   // вход: гость этого браузера или Google / Telegram (platform/account.js)
   AccountUI.init();
+  Dash.init();   // «Только учёба» (Game.state.view): дэшборд учёбы вместо города — город при этом работает как обычно
 
   // Первый экран. Совсем новый игрок: в чём игра и обучение (Tutorial.showWelcome) → «Где хранить прогресс?» (вход, AccountUI) →
   // «Что будем учить?» → игра с обучением или без.
@@ -40,11 +41,11 @@
       Game.log('hintGather');
       Game.log('hintLogos');
       Game.log('newGameKept');
-      UI.showEpoch(true);
-    } else if (!saved || (t && t.offer)) {   // новый игрок — или он ещё не ответил на первом экране (перезагрузил страницу)
+      if (!Game.studyView()) UI.showEpoch(true);   // в «Только учёбе» рассказ об эпохе не нужен — город не виден
+    } else if (!saved || (t && t.offer && !t.deferred)) {   // новый игрок — или он ещё не ответил на первом экране (перезагрузил страницу)
       if (!saved) { Game.state.planPending = true; Game.log('hintGather'); Game.log('hintLogos'); }
       Tutorial.showWelcome();
-    } else if (away) UI.showAway(away);
+    } else if (away && !Game.studyView()) UI.showAway(away);   // «С возвращением!» — про город; в «Только учёбе» он не виден
   };
   firstScreen();
 
@@ -60,12 +61,15 @@
     const mapChanged = Game.events(dt);
     UI.renderTop();
     Tutorial.tick();
-    if (mapChanged || Game.state.buildings.map(b => b.idle).join() !== idleBefore) UI.renderMap();
     sinceRender += dt; sinceSave += dt;
-    if (sinceRender >= 1 || Game.state.pop !== popBefore) {
-      sinceRender = 0;
-      UI.renderPanel();
-      Phone.tick();
+    if (Game.studyView()) Dash.tick(dt);   // «Только учёба»: город крутится, а рисуется дэшборд — карту и панель не трогаем
+    else {
+      if (mapChanged || Game.state.buildings.map(b => b.idle).join() !== idleBefore) UI.renderMap();
+      if (sinceRender >= 1 || Game.state.pop !== popBefore) {
+        sinceRender = 0;
+        UI.renderPanel();
+        Phone.tick();
+      }
     }
     if (sinceSave >= 5) { sinceSave = 0; Session.saveAll(); }
   }, 250);
@@ -85,6 +89,7 @@
     syncReading();
     const a = Game.catchUp();
     Game.paused = false; last = performance.now();
-    if (a) { UI.renderMap(); UI.renderAll(); UI.showAway(a); }
+    if (Game.studyView()) Dash.render(true);
+    else if (a) { UI.renderMap(); UI.renderAll(); UI.showAway(a); }
   });
 })();

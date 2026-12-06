@@ -120,3 +120,101 @@ Object.assign(Game, {
     return got;
   },
 });
+
+// ============================================================
+//  Вид «Только учёба» и тур по нему.
+//  Game.state.view: нет поля — «Игра» (город на экране); 'study' — «Только учёба»: город работает как обычно (здания добывают,
+//    λ за карточки копятся), но интерфейс его не показывает — вместо города дэшборд учёбы (ui/desktop/dash.js).
+//    Это вид, а не другая игра: переключается в окне «Вход и прогресс» в обе стороны, город остаётся тем же.
+//  Путь нового игрока выбирают на первом экране: «Игра» (с обучением «Первые шаги» или без) или «Только учёба».
+//    Выбрал учёбу — обучение игре положено потом: tutorial = { offer: true, deferred: true }, его предложат, когда он впервые
+//    переключится в игру. Выбрал игру — положен тур по учёбе (STUDY_TOUR_STEPS): при первом входе в «Только учёбу».
+//  Game.state.tour — тур по дэшборду учёбы:
+//    нет поля или { offer: true } — ещё не показывали (начнётся при входе в «Только учёбу»);
+//    { on: true, done, ack, r0 } — идёт (r0 — сколько было раундов на старте); { on: false, skipped | finished, done } — всё.
+//  Наград за тур нет: в «Только учёбе» λ и так копятся за каждый ответ. «Новая игра» вид и тур не трогает (Game.newGame).
+// ============================================================
+
+/** Шаги тура по учёбе: info — пояснение (закрывает игрок); round — пройти раунд карточек такой длины. */
+const STUDY_TOUR_STEPS = [
+  { id: 'dash', info: true },       // что это за экран: город работает сам, здесь — только учёба
+  { id: 'round', round: 4 },        // первый раунд — короткий
+  { id: 'progress', info: true },   // прогресс: выучено, уровни, память
+  { id: 'pace', info: true },       // что учим и в каком темпе
+  { id: 'library', info: true },    // библиотека: рассказы, перевод по нажатию, формы, обороты, перевод предложения
+  { id: 'cards', info: true },      // «Запомнить» → карточки → колода игры «Слова из чтения»
+  { id: 'margin', info: true },     // заметки на полях
+  { id: 'own', info: true },        // свой текст
+  { id: 'export', info: true },     // экспорт: Anki, Quizlet, таблицы, копия
+  { id: 'game', info: true },       // захочется игры — 👤 → «Игра»
+];
+
+Object.assign(Game, {
+  /** Сейчас вид «Только учёба». */
+  studyView() { return !!this.state && this.state.view === 'study'; },
+  /** Переключить вид ('game' | 'study'). rounds — сколько раундов пройдено (для тура).
+   *  Возвращает { tour } — начался тур по учёбе (первый вход в «Только учёбу»), { tutorial } — игроку положено обучение игре
+   *  (он пришёл путём «Только учёба» и впервые в игре: интерфейс его предложит). */
+  setView(view, rounds = 0) {
+    const s = this.state;
+    if (view === 'study') s.view = 'study'; else delete s.view;
+    let tour = false;
+    if (view === 'study' && this.tourPending()) { this.tourStart(rounds); tour = true; }
+    this.save();
+    return { tour, tutorial: view !== 'study' && !!(s.tutorial && s.tutorial.offer && !s.tutorial.on) };
+  },
+  /** Путь «Только учёба» с первого экрана: обучение игре — потом, тур по учёбе — сейчас. */
+  studyPath(rounds = 0) {
+    this.state.tutorial = { offer: true, deferred: true };
+    return this.setView('study', rounds);
+  },
+
+  tourStep(id) { return STUDY_TOUR_STEPS.find(S => S.id === id); },
+  tourOn() { const t = this.state.tour; return !!(t && t.on); },
+  /** Тур ещё не показывали. */
+  tourPending() { const t = this.state.tour; return !t || !!t.offer; },
+  /** Начать тур; again — ещё раз с начала (кнопка на дэшборде), иначе пройденные шаги остаются пройденными. */
+  tourStart(rounds = 0, again = false) {
+    const prev = this.state.tour || {};
+    this.state.tour = { on: true, done: again ? [] : prev.done || [], ack: [], r0: rounds };
+    this.save();
+  },
+  tourSkip() {
+    const t = this.state.tour || {};
+    this.state.tour = { on: false, skipped: true, done: t.done || [] };
+    this.save();
+  },
+  tourCurrent() {
+    const t = this.state.tour;
+    if (!t || !t.on) return null;
+    return STUDY_TOUR_STEPS.find(S => !t.done.includes(S.id)) || null;
+  },
+  tourMet(S, rounds = 0) {
+    const t = this.state.tour;
+    if (S.info) return (t.ack || []).includes(S.id);
+    if (S.round) return rounds > (t.r0 || 0);
+    return false;
+  },
+  /** Игрок прочитал пояснение — только в свою очередь. */
+  tourAck(id, rounds = 0) {
+    const t = this.state.tour, S = this.tourStep(id);
+    if (!t || !t.on || !S || !S.info || this.tourCurrent() !== S) return [];
+    t.ack = t.ack || [];
+    if (!t.ack.includes(id)) t.ack.push(id);
+    return this.tourCheck(rounds);
+  },
+  /** Отметить пройденные шаги по порядку (раунд — и вне очереди). Возвращает id пройденных сейчас; все — тур закончен. */
+  tourCheck(rounds = 0) {
+    const t = this.state.tour;
+    if (!t || !t.on) return [];
+    const got = [];
+    for (const S of STUDY_TOUR_STEPS) {
+      if (t.done.includes(S.id) || !this.tourMet(S, rounds)) continue;
+      t.done.push(S.id);
+      got.push(S.id);
+    }
+    if (got.length && STUDY_TOUR_STEPS.every(S => t.done.includes(S.id))) this.state.tour = { on: false, finished: true, done: t.done };
+    if (got.length) this.save();
+    return got;
+  },
+});

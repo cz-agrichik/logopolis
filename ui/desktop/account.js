@@ -135,7 +135,30 @@ const AccountUI = {
         <div class="em-actions"><button class="btn ghost small" data-action="auth-out">Выйти</button><button class="btn gold" data-action="close">Готово</button></div>`
       : `${who}<p><b>Сейчас вы играете без входа</b> — прогресс хранится только в этом браузере.</p>${this.whyHtml()}${this.buttonsHtml('panel')}
         <div class="em-actions"><button class="btn ghost small" data-action="close">Пока без входа</button></div>`}
+      ${this.viewHtml()}
       <div class="acc-id dim">Номер этого браузера в игре: ${esc(s.id)}</div></div>`, { small: true });
+  },
+
+  // ---------- режим: «Игра» или «Только учёба» (Game.state.view, core/city/tutorial.js) ----------
+  /** Переключатель режима в окне «Вход и прогресс». */
+  viewHtml() {
+    const V = Cat.views, cur = Game.studyView() ? 'study' : 'game';
+    return `<div class="acc-view"><div class="acc-view-h">${esc(V.title)}</div>
+      <div class="acc-view-opts">${['game', 'study'].map(v => `<button class="acc-vopt ${v === cur ? 'on' : ''}" data-action="acc-view" data-view="${v}" aria-pressed="${v === cur}">
+        <span class="acc-vic">${V[v].icon}</span><span class="acc-vt"><b>${esc(V[v].name)}</b><small>${esc(V[v].desc)}</small></span></button>`).join('')}</div>
+      <div class="dim small">${esc(V.note)}</div></div>`;
+  },
+  /** Переключить режим. Первый вход в «Только учёбу» — тур по ней; первый вход в игру после пути «Только учёба» — обучение игре. */
+  setView(view) {
+    if ((view === 'study') === Game.studyView()) return UI.closeModal();
+    const r = Game.setView(view, Tutorial.rounds());
+    UI.closeModal();
+    Dash.apply();
+    if (view !== 'study') { UI.lastPanel = null; UI.renderMap(); UI.renderAll(); }
+    UI.toast(esc(view === 'study' ? Cat.views.toStudy : Cat.views.toGame));
+    if (r.tour) { Tutorial.tourFolded = false; Tutorial.lastKey = null; $('#dash').scrollTop = 0; }
+    if (r.tutorial) Tutorial.showGameIntro();
+    Tutorial.update();
   },
 
   // ---------- после обучения (для тех, кто играет без входа) ----------

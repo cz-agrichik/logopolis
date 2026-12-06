@@ -115,6 +115,9 @@ const Game = {
     const s = this.newState();
     s.introPending = true;
     s.tutorial = { on: false, veteran: true, done: [] };   // игру уже знают: обучение не предлагаем (пройти можно во вкладке «Эпоха»)
+    const old = this.state || {};   // вид («Только учёба») и тур по учёбе — не про город: остаются (core/city/tutorial.js)
+    if (old.view) s.view = old.view;
+    if (old.tour) s.tour = old.tour;
     this.state = s;
     this.save();
     this.resetting = true;

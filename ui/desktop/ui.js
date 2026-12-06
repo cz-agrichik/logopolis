@@ -66,11 +66,11 @@ const UI = {
     });
     // события ядра
     Bus.on('log', () => this.renderLog());
-    Bus.on('raid', r => this.toast(r.shielded ? '🧱 Циклопические стены отразили набег «народов моря»!'
+    Bus.on('raid', r => Game.studyView() ? null : this.toast(r.shielded ? '🧱 Циклопические стены отразили набег «народов моря»!'
       : r.tribute ? Msg.tributeLine(r) + '.'
       : `⚔️ Набег «народов моря»! Унесли ${Math.round(r.pct * 100)}% всех запасов. Защитят только Циклопические стены.`));
     // корабль эллинского Кипра: пришёл — тост; плашка над картой и сам корабль у гавани открывают окно
-    Bus.on('ship', sh => this.toast(`${Cat.ship.icon} В гавань пришёл корабль: ${Game.shipOffers(sh).map(o => `«${esc(Cat.ship.packs[o.pack][0])}»`).join(' или ')}. Ждёт, пока не отправите, — нажмите на него.`));
+    Bus.on('ship', sh => Game.studyView() ? null : this.toast(`${Cat.ship.icon} В гавань пришёл корабль: ${Game.shipOffers(sh).map(o => `«${esc(Cat.ship.packs[o.pack][0])}»`).join(' или ')}. Ждёт, пока не отправите, — нажмите на него.`));
     $('#buffbar').addEventListener('click', e => { if (e.target.closest('[data-ship]')) this.showShip(); });
     this.renderMap();
     this.renderAll();
@@ -101,12 +101,14 @@ const UI = {
   renderTop() {
     const s = Game.state, E = Cat.epochs[s.epoch];
     document.body.dataset.epoch = s.epoch;
-    $('#epochName').textContent = E.name;
-    $('#brand').title = `${E.name} · ${E.sub} — подробнее во вкладке «Эпоха»`;   // годы — в подсказке: шапка нужна ресурсам
+    const study = Game.studyView();   // «Только учёба»: город не виден — в шапке λ, кнопки и «Учиться» (ui/desktop/dash.js)
+    $('#epochName').textContent = study ? Cat.views.study.name : E.name;
+    $('#brand').title = study ? `${Cat.views.study.name}: город (${E.name}) живёт сам, λ копятся. Переключить — кнопка 👤` : `${E.name} · ${E.sub} — подробнее во вкладке «Эпоха»`;   // годы — в подсказке: шапка нужна ресурсам
 
     // λ — на почётном месте, сразу после названия эпохи
     const lm = Math.round((Game.logosMult() - 1) * 100);
     morph($('#logosMedal'), `<span class="lm-sign">λ</span><span class="lm-v"><b>${fmt(s.logos)}</b><small>${lm ? `Логос · +${lm}%` : 'Логос'}</small></span>`);
+    if (study) return this.renderStudyBtn();
 
     // ресурсы: светлая плашка, фиксированные ячейки, полоска заполнения склада
     const buffed = Game.buffedRes();
@@ -185,14 +187,17 @@ const UI = {
       if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('compact');   // тесно — только значки и таймеры
     }
 
-    // кнопка «Учиться»: что ждёт в раунде — в подсказке; нечего повторять и учить — кнопка не мерцает
+    this.renderStudyBtn();
+    this.fitRes();   // в самом конце: ширину ресурсам оставляют жители и кнопка «Учиться»
+  },
+  /** Кнопка «Учиться»: что ждёт в раунде — в подсказке; нечего повторять и учить — кнопка не мерцает. */
+  renderStudyBtn() {
     const p = Decks.roundPreview(Learn.state), newNow = p.newNow, key = p.due + '/' + newNow + '/' + p.inRotation;
     if (key !== this.lastStudyKey) {
       this.lastStudyKey = key;
       $('#studyBtn').title = `Раунд карточек — единственный источник λ.\n${p.due ? `Пора повторить: ${p.due} ${plural(p.due, 'слово', 'слова', 'слов')}.` : 'Сейчас повторять нечего — можно повторить досрочно (λ меньше).'}\n${newNow ? `Новых слов в раунде: ${newNow}.` : p.pool && p.fresh && p.inRotation >= p.pool ? `Новых пока нет: заучивается ${p.inRotation} ${plural(p.inRotation, 'слово', 'слова', 'слов')} — новые придут, когда они выучатся.` : 'Новых слов нет: все уже в работе или колоды выключены.'}`;
       $('#studyBtn').classList.toggle('quiet', !p.due && !newNow);
     }
-    this.fitRes();   // в самом конце: ширину ресурсам оставляют жители и кнопка «Учиться»
   },
 
   /** Ресурсы не помещаются в шапку — ячейки плотнее (data-fit 1–3, см. styles.css). Обратно к крупным — только при смене
@@ -884,6 +889,7 @@ const UI = {
     const study = this.planThenStudy; this.planThenStudy = false;
     this.closeModal(); this.renderTop();
     if (School.isOpen()) School.render(true);
+    Dash.render(true);
     if (study) Study.start();
   },
 
@@ -913,6 +919,10 @@ const UI = {
     if (act === 'acc-confirm') return AccountUI.confirm();
     if (act === 'welcome-tut') return Tutorial.welcome(true);
     if (act === 'welcome-skip') return Tutorial.welcome(false);
+    if (act === 'welcome-study') return Tutorial.welcome('study');
+    if (act === 'intro-tut') return Tutorial.start();
+    if (act === 'intro-skip') { Tutorial.skip(); return UI.toast('🎓 Обучение пропущено. Вернуть его можно во вкладке «Эпоха».'); }
+    if (act === 'acc-view') return AccountUI.setView(a.dataset.view);
     if (act === 'plan-pick') return this.pickPlan(a.dataset.plan);
     if (act === 'plan-keep') return this.pickPlan('keep');
     if (act === 'plan-manual') { delete Game.state.planPending; this.planThenStudy = false; this.closeModal(); return School.open('decks'); }

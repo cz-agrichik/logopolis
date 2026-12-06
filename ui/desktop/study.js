@@ -30,6 +30,7 @@ const Study = {
     $('#study').classList.add('hidden');
     Session.saveAll();
     UI.renderAll();
+    if (typeof Dash !== 'undefined') Dash.render(true);   // «Только учёба»: цифры дэшборда — после раунда
   },
 
   bind() {
@@ -175,7 +176,7 @@ const Study = {
       <div class="end-t">Раунд окончен</div>
       <div class="dim">Верно ${this.right} из ${total}${this.learnedNow ? ` · <b class="learned-mark">выучено слов: ${this.learnedNow}</b>` : ''}</div>
       <div class="dim">${p.due ? `Пора повторить ещё: ${p.due}.` : 'Всё, что пора было повторить, — повторено.'} ${p.fresh ? `Новых слов в колодах: ${p.fresh}.` : ''}</div>
-      <div class="end-actions"><button class="btn gold" data-again>Ещё раунд</button><button class="btn ghost" data-close>В город</button></div>
+      <div class="end-actions"><button class="btn gold" data-again>Ещё раунд</button><button class="btn ghost" data-close>${Game.studyView() ? 'К учёбе' : 'В город'}</button></div>
       <button class="link" data-school>📚 Обучение: прогресс, колоды, темп</button>
     </div>`;
   },

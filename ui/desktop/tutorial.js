@@ -1,6 +1,8 @@
 'use strict';
 // ============================================================
-//  Первый экран нового игрока (в чём игра + обучение) и обучение «Первые шаги»: карточка задания над картой и стрелка «жми сюда».
+//  Первый экран нового игрока (в чём игра + обучение + второй путь — «Только учёба») и обучение «Первые шаги»: карточка задания
+//  над картой и стрелка «жми сюда». В «Только учёбе» (Game.studyView) — тур по дэшборду учёбы: своя карточка в углу экрана,
+//  та же стрелка (STUDY_TOUR_STEPS, тексты — Cat.studyTour; цели — места дэшборда с data-tour-at, ui/desktop/dash.js).
 //  Шаги, проверка и награда — в ядре (core/city/tutorial.js), тексты шагов — Cat.tutorial (content/ru/lexicon.js).
 //  Стрелка и рамка висят поверх страницы (position: fixed) и не ловят клики; их место пересчитывается
 //  каждые 250 мс (main.js), после перерисовки панели и карты, при прокрутке и смене размера окна.
@@ -15,6 +17,8 @@ const Tutorial = {
   init() {
     const mk = (id, cls, parent) => { const d = document.createElement('div'); d.id = id; d.className = cls + ' hidden'; parent.appendChild(d); return d; };
     this.card = mk('tutCard', 'tut-card', $('#mapWrap'));
+    this.tourCard = mk('tourCard', 'tut-card tour-card', document.body);   // тур по учёбе — поверх дэшборда, в углу экрана
+    this.tourCard.addEventListener('click', e => this.onTourCard(e));
     this.ring = mk('tutRing', 'tut-ring', document.body);
     this.arrow = mk('tutArrow', 'tut-arrow', document.body);
     this.arrow.innerHTML = `<span class="tut-say"></span><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 2h14v30h13L24 58 4 32h13z"/></svg>`;
@@ -49,16 +53,30 @@ const Tutorial = {
       <p class="story">${esc(T.story)}</p>
       <ul class="wc-points">${T.points.map(([k, b, t]) => `<li><span class="wc-ic">${ic[k]}</span><span><b>${esc(b.replace('{words}', words))}</b> — ${esc(t)}</span></li>`).join('')}</ul>
       <div class="wc-offer"><b>🎓 ${esc(T.name)}.</b> ${esc(T.offer.replace('{r}', BALANCE.tutorialReward))}</div>
+      <div class="wc-study"><div class="wc-study-t"><b>📚 ${esc(T.studyPath.title)}</b><span>${esc(T.studyPath.text)}</span>
+        <small>⚠️ ${esc(T.studyPath.caveat)}</small></div>
+        <button class="btn small ghost" data-action="welcome-study">${esc(T.studyPath.button)}</button></div>
       <div class="em-actions"><button class="btn ghost" data-action="welcome-skip">Пропустить обучение</button>
       <button class="btn gold" data-action="welcome-tut">Начать с обучением →</button></div></div>`, { noX: true, sticky: true });
     this.update();   // карточка «Показать первые шаги?» под окном не нужна
   },
-  /** Ответ на первом экране: с обучением или без — дальше вход и выбор колод (если их ещё не было). */
+  /** Ответ на первом экране: с обучением, без — или путь «Только учёба» ('study': обучение игре — потом, тур по учёбе — сейчас).
+   *  Дальше — вход и выбор колод (если их ещё не было). */
   welcome(go) {
-    if (go) { Game.tutorialStart(this.rounds()); this.folded = false; } else Game.tutorialSkip();
+    if (go === 'study') { Game.studyPath(this.rounds()); this.tourFolded = false; Dash.apply(); }
+    else if (go) { Game.tutorialStart(this.rounds()); this.folded = false; } else Game.tutorialSkip();
     AccountUI.startNext();   // дальше — вход (если ещё не решали), «Что будем учить?», игра
     UI.lastPanel = null; UI.renderPanel();
     this.update();
+  },
+  /** Впервые в игре после пути «Только учёба»: город уже живёт, λ накоплены — обучение «Первые шаги», которое тогда отложили. */
+  showGameIntro() {
+    const T = Cat.tutorial, G = T.gameIntro;
+    UI.showModal(`<div class="tut-modal"><div class="tut-hello">Καλώς ήρθατε!</div><h2>${esc(G.title)}</h2>
+      <p>${esc(G.text.replace('{logos}', Math.floor(Game.state.logos)))}</p>
+      <div class="wc-offer"><b>🎓 ${esc(T.name)}.</b> ${esc(T.offer.replace('{r}', BALANCE.tutorialReward))}</div>
+      <div class="em-actions"><button class="btn ghost" data-action="intro-skip">Пропустить обучение</button>
+      <button class="btn gold" data-action="intro-tut">Начать с обучением →</button></div></div>`, { small: true, noX: true, sticky: true });
   },
   start() {
     Game.tutorialStart(this.rounds());
@@ -92,13 +110,88 @@ const Tutorial = {
   /** После закрытия окна (UI.closeModal): финал, если его ещё не показали. */
   afterOverlay() {
     if (this.overlay()) return;
-    if (this.finishPending) { this.finishPending = false; this.showFinish(); return; }
+    if (this.finishPending && !Game.studyView()) { this.finishPending = false; this.showFinish(); return; }
+    if (this.tourFinishPending && Game.studyView()) { this.tourFinishPending = false; this.showTourFinish(); return; }
     this.update();
+  },
+
+  // ---------- тур по учёбе («Только учёба») ----------
+  tourFolded: false,
+  onTourCard(e) {
+    const b = e.target.closest('[data-tour]');
+    if (!b) return;
+    const a = b.dataset.tour;
+    if (a === 'ack') { const got = Game.tourAck(b.dataset.step, this.rounds()); if (got.length) this.tourReward(got); return this.update(); }
+    if (a === 'fold') { this.tourFolded = !this.tourFolded; return this.update(); }
+    if (a === 'skip') {
+      Game.tourSkip(); this.update(); Dash.render(true);
+      UI.toast('🎓 Тур пропущен. Показать снова — внизу экрана; всё об учёбе — в Кипропедии «?».');
+    }
+  },
+  /** Тур ещё раз с начала (кнопка внизу дэшборда). */
+  tourAgain() {
+    Game.tourStart(this.rounds(), true);
+    this.tourFolded = false; this.lastKey = null;
+    $('#dash').scrollTop = 0;
+    Dash.render(true); this.update();
+  },
+  tourReward(got) {
+    for (const id of got) if (id === 'round') UI.toast(`🎓 ${esc(Cat.studyTour.steps.round.title)} — пройден!`);
+    if (Game.state.tour && Game.state.tour.finished) { if (this.overlay()) this.tourFinishPending = true; else this.showTourFinish(); }
+  },
+  showTourFinish() {
+    const T = Cat.studyTour;
+    UI.showModal(`<div class="tut-modal"><div class="tut-hello">Εύγε!</div><h2>${esc(T.name)} — готово</h2>
+      <p>${esc(T.finish)}</p>
+      <div class="em-actions"><button class="btn ghost" data-pedia="a:library">? Библиотека</button>
+      <button class="btn gold" data-action="close">Учиться дальше →</button></div></div>`, { small: true });
+    Dash.render(true);
+  },
+  /** Карточка тура: шаг, точки, «Понятно». */
+  tourHtml() {
+    const S = Game.tourCurrent();
+    if (!S || this.overlay()) return '';   // поверх окна, раунда или «Обучения» карточка тура не нужна
+    const T = Cat.studyTour, L = T.steps[S.id], t = Game.state.tour, folded = this.tourFolded;
+    const dots = STUDY_TOUR_STEPS.map(x => `<i class="${t.done.includes(x.id) ? 'ok' : x === S ? 'now' : ''}" title="${esc(T.steps[x.id].title)}"></i>`).join('');
+    return `<div class="tut-head"><b>🎓 ${esc(T.name)}</b><span class="tut-dots">${dots}</span>
+        <button class="tut-btn" data-tour="fold" title="${folded ? 'Развернуть' : 'Свернуть'}">${folded ? '▸' : '▾'}</button>
+        <button class="tut-btn" data-tour="skip" title="Пропустить тур">✕</button></div>
+      <div class="tut-body">
+        <div class="tut-title"><span class="tut-ic">${L.icon}</span><span>${esc(L.title)}</span>${folded && S.info
+          ? `<button class="btn small gold tut-ack-inline" data-tour="ack" data-step="${S.id}">Понятно →</button>` : ''}</div>
+        ${folded ? '' : `<div class="tut-text">${esc(L.text)}</div>
+        ${S.info ? `<div class="tut-acts"><button class="btn small gold" data-tour="ack" data-step="${S.id}">Понятно →</button></div>`
+          : `<div class="tut-extra">Жмите «📜 Учиться» — ${S.round} ${plural(S.round, 'карточка', 'карточки', 'карточек')}.</div>`}`}
+      </div>`;
+  },
+  /** Куда показывает стрелка тура: место дэшборда (data-tour-at) или кнопка в шапке. */
+  tourTarget(S) {
+    // целая карточка дэшборда — только рамка (стрелка над ней закрыла бы соседнюю); кнопка или место поменьше — и стрелка
+    const at = (sel, say, ring = false) => { const el = $(`#dash [data-tour-at="${sel}"]`); return el ? { el, say, ring, key: 'tour:' + S.id } : null; };
+    switch (S.id) {
+      case 'dash': return at('dash', 'Ваш кабинет', true);
+      case 'round': return { el: $('#dashGo') || $('#studyBtn'), say: 'Жми — 4 карточки', key: 'tour:round' };
+      case 'progress': return at('progress', 'Прогресс', true);
+      case 'pace': return at('pace', 'Темп', true);
+      case 'library': return at('library', 'Книги', true);
+      case 'cards': return at('cards', '«Запомнить»');
+      case 'margin': return at('margin', 'Поля');
+      case 'own': return at('own', 'Свой текст');
+      case 'export': return at('export', 'Экспорт');
+      case 'game': return { el: $('#accountBtn'), say: 'Режим — здесь', key: 'tour:game' };
+    }
+    return null;
   },
 
   /** Каждые 250 мс: проверить шаги, наградить, обновить карточку и стрелку. */
   tick() {
     if (!Game.state || !this.card) return;
+    if (Game.studyView()) {   // «Только учёба»: идёт только тур по учёбе (обучение игре ждёт, пока вернутся в город)
+      const got = Game.tourCheck(this.rounds());
+      if (got.length) this.tourReward(got);
+      if (!this.overlay() && this.tourFinishPending) { this.tourFinishPending = false; this.showTourFinish(); }
+      return this.update();
+    }
     if (!this.overlay() && this.finishPending) { this.finishPending = false; this.showFinish(); }
     const got = Game.tutorialCheck(this.rounds());
     if (got.length) this.reward(got);
@@ -207,16 +300,19 @@ const Tutorial = {
 
   update() {
     if (!this.card) return;
-    const html = this.cardHtml();
+    const study = Game.studyView();
+    const html = study ? '' : this.cardHtml();   // в «Только учёбе» карточки обучения игре нет — там свой тур
     if (html !== this.lastCard) { this.lastCard = html; this.card.innerHTML = html; this.card.classList.toggle('hidden', !html); }
     const ex = this.card.querySelector('.tut-extra'), S = Game.tutorialCurrent();
-    if (ex && S) { const h = this.extra(S); if (ex.innerHTML !== h) ex.innerHTML = h; ex.classList.toggle('hidden', !h); }
+    if (ex && S && !study) { const h = this.extra(S); if (ex.innerHTML !== h) ex.innerHTML = h; ex.classList.toggle('hidden', !h); }
+    const th = study ? this.tourHtml() : '';
+    if (th !== this.lastTour) { this.lastTour = th; this.tourCard.innerHTML = th; this.tourCard.classList.toggle('hidden', !th); }
     this.place();
   },
 
   /** Длина раунда карточек, если его начинают из обучения (шаг «Добудьте Логос» — короткий раунд), иначе null. */
   roundSize() {
-    const S = Game.state && Game.tutorialCurrent();
+    const S = Game.state && (Game.studyView() ? Game.tourCurrent() : Game.tutorialCurrent());
     return (S && S.round) || null;
   },
   /** Ячейка ресурса в шапке. */
@@ -301,8 +397,9 @@ const Tutorial = {
   /** Поставить рамку и стрелку к цели текущего шага (или спрятать). */
   place() {
     if (!this.arrow) return;
-    const S = Game.tutorialOn() && !this.overlay() ? Game.tutorialCurrent() : null;
-    const tg = S && this.target(S);
+    const study = Game.studyView();
+    const S = this.overlay() ? null : study ? Game.tourCurrent() : Game.tutorialOn() ? Game.tutorialCurrent() : null;
+    const tg = S && (study ? this.tourTarget(S) : this.target(S));
     let el = tg && tg.el, r = el && el.getBoundingClientRect();
     // телефон: кнопки «Строить» спрятаны — кнопка там вся карточка здания
     if (r && !r.width && el.closest('.item')) { el = el.closest('.item'); r = el.getBoundingClientRect(); }
@@ -310,13 +407,27 @@ const Tutorial = {
     // цель в панели прокручена из виду — один раз, когда цель сменилась, докручиваем панель
     if (tg.key !== this.lastKey) {
       this.lastKey = tg.key;
+      this.dashTries = 6;
       const box = el.closest('#panel');
       if (box) { const b = box.getBoundingClientRect(); if (r.top < b.top || r.bottom > b.bottom) { el.scrollIntoView({ block: 'nearest' }); r = el.getBoundingClientRect(); } }
+    }
+    // дэшборд: место тура не видно или его закрывает карточка тура — прокрутить так, чтобы оно встало над карточкой
+    // (несколько попыток подряд, пока шаг тот же: дэшборд мог перерисоваться сразу после раунда); видно — больше не трогаем
+    const dash = this.dashTries > 0 && el.closest('#dash');
+    if (dash) {
+      const b = dash.getBoundingClientRect(), c = this.tourCard.getBoundingClientRect(), low = c.height ? Math.min(b.bottom, c.top) : b.bottom;
+      const room = low - b.top - 16;
+      if (r.top < b.top + 4 || r.bottom > low - 4) {
+        this.dashTries--;
+        dash.scrollTop += r.height > room ? r.top - b.top - 8 : r.top - b.top - 8 - (room - r.height) / 2;
+        r = el.getBoundingClientRect();
+      } else this.dashTries = 0;
     }
     const pad = 4, W = innerWidth, H = innerHeight;
     Object.assign(this.ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + 2 * pad + 'px', height: r.height + 2 * pad + 'px' });
     this.ring.classList.toggle('tile-ring', el.classList.contains('tile'));
     this.ring.classList.remove('hidden');
+    if (tg.ring) { this.arrow.classList.add('hidden'); return; }
     // стрелка: к панели справа (вкладки, кнопки, полоска вкладок на телефоне) — слева, остриём вправо, чтобы не закрывать
     // соседние кнопки; у верхнего края экрана — снизу, остриём вверх; иначе — сверху, остриём вниз
     // (на телефоне вкладки — внизу экрана: к ним стрелка сверху)

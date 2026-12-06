@@ -40,6 +40,8 @@ const Cat = (() => {
     lords: Lex.lords,
     ship: Lex.ship,
     tutorial: Lex.tutorial,
+    studyTour: Lex.studyTour,
+    views: Lex.views,
     /** Облик здания в эпохе: { name, icon, capBonus }. */
     form(type, epoch = Game.state.epoch) {
       const B = bld[type];
