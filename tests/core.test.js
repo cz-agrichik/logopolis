@@ -740,8 +740,9 @@ test('колоды v4: большую колоду A1 поделили надв�
   // в v12 — чистка A1 по tools/words/LEVELS.md: 66 слов учебника, не прошедших «тест взрослого новичка», — в A2
   // в v13 — весь остаток A1 учебника (316 слов): A1 15 (+2 сотни для полноты ряда), A2 127 (+1), B1 40, отсеяно 134
   // в v14 — слова наших рассказов библиотеки (tools/words/additions_v14.py): A1 3, A2 42, B1 32; ещё 10 правок — подсказки и перевод
+  // в v15 — новая редакция «Ποιον να διαλέξω;» (additions_v15.py): A2 8, B1 9; 4 подсказки
   const lvl = l => s.decks.filter(d => D.levelOf(d) === l).reduce((t, d) => t + d.cards.length, 0);
-  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1192, 930]);
+  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1200, 939]);
   assert.ok(s.decks.filter(d => D.levelOf(d)).every(d => d.cards.length >= 15 && d.cards.length <= 70));
 });
 
