@@ -135,17 +135,15 @@ Object.assign(Game, {
 //  Наград за тур нет: в «Только учёбе» λ и так копятся за каждый ответ. «Новая игра» вид и тур не трогает (Game.newGame).
 // ============================================================
 
-/** Шаги тура по учёбе: info — пояснение (закрывает игрок); round — пройти раунд карточек такой длины. */
+/** Шаги тура по учёбе: info — пояснение (закрывает игрок); round — пройти раунд карточек такой длины;
+ *  mark — о шаге сообщает интерфейс: библиотеку показывает тур по читалке в самой книге (library/tour.js), а игра видит, что он пройден. */
 const STUDY_TOUR_STEPS = [
   { id: 'dash', info: true },       // что это за экран: город работает сам, здесь — только учёба
   { id: 'round', round: 4 },        // первый раунд — короткий
   { id: 'progress', info: true },   // прогресс: выучено, уровни, память
   { id: 'pace', info: true },       // что учим и в каком темпе
-  { id: 'library', info: true },    // библиотека: рассказы, перевод по нажатию, формы, обороты, перевод предложения
-  { id: 'cards', info: true },      // «Запомнить» → карточки → колода игры «Слова из чтения»
-  { id: 'margin', info: true },     // заметки на полях
-  { id: 'own', info: true },        // свой текст
-  { id: 'export', info: true },     // экспорт: Anki, Quizlet, таблицы, копия
+  { id: 'library', mark: true },    // библиотека — в деле: открыть рассказ, там свой тур (слово, «Запомнить», поля, обороты, карточки, экспорт)
+  { id: 'export', info: true },     // экспорт и импорт колод игры, копия обучения
   { id: 'game', info: true },       // захочется игры — 👤 → «Игра»
 ];
 
@@ -191,14 +189,14 @@ Object.assign(Game, {
   },
   tourMet(S, rounds = 0) {
     const t = this.state.tour;
-    if (S.info) return (t.ack || []).includes(S.id);
+    if (S.info || S.mark) return (t.ack || []).includes(S.id);
     if (S.round) return rounds > (t.r0 || 0);
     return false;
   },
-  /** Игрок прочитал пояснение — только в свою очередь. */
+  /** Игрок прочитал пояснение (info) или интерфейс сообщил о шаге (mark: тур по читалке пройден или пропущен) — только в свою очередь. */
   tourAck(id, rounds = 0) {
     const t = this.state.tour, S = this.tourStep(id);
-    if (!t || !t.on || !S || !S.info || this.tourCurrent() !== S) return [];
+    if (!t || !t.on || !S || !(S.info || S.mark) || this.tourCurrent() !== S) return [];
     t.ack = t.ack || [];
     if (!t.ack.includes(id)) t.ack.push(id);
     return this.tourCheck(rounds);

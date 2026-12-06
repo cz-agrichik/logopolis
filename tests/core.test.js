@@ -1755,7 +1755,8 @@ test('вид «Только учёба»: путь с первого экран�
   const s = G.state, J = x => JSON.parse(JSON.stringify(x));
   assert.equal(G.studyView(), false, 'новая игра — вид «Игра»');
   assert.ok(G.tourPending(), 'тур по учёбе ещё не показывали');
-  assert.deepEqual(J(TOUR.map(S => S.id)), ['dash', 'round', 'progress', 'pace', 'library', 'cards', 'margin', 'own', 'export', 'game']);
+  assert.deepEqual(J(TOUR.map(S => S.id)), ['dash', 'round', 'progress', 'pace', 'library', 'export', 'game']);
+  assert.ok(G.tourStep('library').mark, 'библиотеку показывает тур по читалке — о нём сообщает интерфейс');
   const lex = require('fs').readFileSync(require('path').join(__dirname, '..', 'content/ru/lexicon.js'), 'utf8');
   for (const S of TOUR) assert.ok(new RegExp(`\\n      ${S.id}: \\{ icon:`).test(lex.slice(lex.indexOf('studyTour: {'))), `текст шага тура «${S.id}» — в lexicon.js`);
   // путь «Только учёба»: вид — учёба, тур идёт, обучение игре отложено

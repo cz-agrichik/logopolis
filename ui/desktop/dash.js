@@ -5,7 +5,8 @@
 //  (core/city/tutorial.js), переключатель — окно «Вход и прогресс» (ui/desktop/account.js).
 //  Цифры — из ядра (Decks.totals, groupStats, memory, days, streak, hardest — core/learning/journal.js), книги — из каталога
 //  библиотеки (library/catalog.js: подгружается, когда дэшборд впервые показан), карточки читалки — ReaderStore.
-//  Места, на которые показывает тур по учёбе, помечены data-tour-at (ui/desktop/tutorial.js).
+//  Места, на которые показывает тур по учёбе, помечены data-tour-at (ui/desktop/tutorial.js); саму читалку тур показывает
+//  в книге — library/tour.js.
 // ============================================================
 
 const DASH_GREEK_DAYS = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
@@ -185,9 +186,9 @@ const Dash = {
     </section>`;
   },
 
-  /** Библиотека: книги из каталога, свой текст, карточки читалки — и как выглядит чтение (картинка для тура). */
+  /** Библиотека: книги из каталога (до 6), свой текст, карточки читалки. Сама читалка — в библиотеке (там и её тур). */
   library() {
-    const cat = window.GREEK_LIBRARY, books = cat && cat.books ? cat.books.slice(0, 5) : [];   // остальные — «Все книги»
+    const cat = window.GREEK_LIBRARY, books = cat && cat.books ? cat.books.slice(0, 6) : [];   // остальные — «Все книги»
     const reader = readerStore(), cards = Object.values(reader.deck.cards());
     const learning = cards.filter(c => c.status !== 'learned').length, learned = cards.length - learning;
     const rd = Learn.state.decks.find(d => d.reading), inGame = rd ? rd.cards.length : 0;
@@ -197,29 +198,20 @@ const Dash = {
         ${b.about ? `<span class="d-book-a">${esc(b.about)}</span>` : ''}</a>`;
     return `<section class="d-card d-lib">
       ${this.cap('Βιβλιοθήκη', 'библиотека')}
-      <div class="d-lib-grid">
-        <div class="d-books" data-tour-at="library">
-          ${books.length ? books.map(book).join('') : '<p class="dim">Рассказы на греческом с переводом по нажатию — от A1.</p>'}
-          <div class="d-lib-acts"><a class="btn small" href="library/index.html">📖 Все книги</a>
-            <a class="btn small ghost" href="library/read.html?own" data-tour-at="own">📝 Свой текст</a></div>
-          <div class="dim small">Карточки читалки: учу <b>${learning}</b> · выучил <b>${learned}</b> · мой уровень ${esc(readingLevel())}.
-            ${inGame ? `В раундах — колода «📖 Слова из чтения»: ${inGame} ${plural(inGame, 'слово', 'слова', 'слов')}.` : 'Слова вашего уровня отсюда сами попадут в раунды.'}</div>
-        </div>
-        <div class="d-mock" aria-hidden="true" title="Так выглядит чтение в библиотеке">
-          <div class="mk-page">
-            <p class="greek" lang="el">Η Ζωή <span class="mk-w">ξύπνησε</span> νωρίς και κοίταξε τη <span class="mk-known">θάλασσα</span>. Ήταν <span class="mk-ph">μια χαρά</span> μέρα.</p>
-            <div class="mk-pop" data-tour-at="cards">
-              <div class="mk-h"><b class="greek">ξύπνησε</b> — проснулась</div>
-              <small>аорист, 3 л. ед. ч. · <i>форма A2</i></small>
-              <small>от <span class="greek">ξυπνάω</span> — просыпаться · <i>слово A1</i></small>
-              <small class="mk-s">Перевод предложения: Зои проснулась рано и посмотрела на море.</small>
-              <span class="mk-btn">Запомнить</span>
-            </div>
-          </div>
-          <div class="mk-margin" data-tour-at="margin"><span class="greek">ξύπνησε</span> — проснулась<small>аорист от <span class="greek">ξυπνάω</span></small></div>
-        </div>
+      <p class="dim small">Рассказы на греческом: нажмите на слово — перевод этой формы, словарное слово и уровень; «Запомнить» — и слово уйдёт в ваши карточки.</p>
+      <div class="d-books" data-tour-at="library">${books.length ? books.map(book).join('') : ''}</div>
+      <div class="d-lib-foot">
+        <div class="d-lib-acts"><a class="btn small" href="library/index.html">📖 Все книги</a>
+          <a class="btn small ghost" href="library/read.html?own">📝 Свой текст</a></div>
+        <div class="dim small">Карточки читалки: учу <b>${learning}</b> · выучил <b>${learned}</b> · мой уровень ${esc(readingLevel())}.
+          ${inGame ? `В раундах — колода «📖 Слова из чтения»: ${inGame} ${plural(inGame, 'слово', 'слова', 'слов')}.` : 'Слова вашего уровня отсюда сами попадут в раунды.'}</div>
       </div>
     </section>`;
+  },
+  /** Книга для тура по читалке: «Είμαι ο Μάριος» (A1, короткая), нет её — первая на полке. */
+  tourBook() {
+    const books = (window.GREEK_LIBRARY && window.GREEK_LIBRARY.books) || [];
+    return (books.find(b => b.id === 'eimai-o-marios') || books[0] || { id: 'eimai-o-marios' }).id;
   },
 
   /** Темп — те же настройки, что в «Обучении» → «Темп и награды»; ссылки в разделы «Обучения». */

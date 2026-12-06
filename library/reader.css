@@ -1139,3 +1139,39 @@ body.own-mode .page, body.own-mode .margin-toggle, body.own-mode .deck-button, b
 .acc-stale__box p { margin: 0 0 16px; line-height: 1.5; text-align: left; }
 .acc-stale__btn { display: inline-block; background: var(--accent); color: var(--accent-ink); text-decoration: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; }
 .acc-stale__btn:hover { background: var(--accent-hover); }
+
+/* ───────── Тур по читалке (library/tour.js) — как обучение в игре: карточка, золотая рамка и стрелка ───────── */
+.rtour-card { position: fixed; left: 18px; bottom: 18px; z-index: 320; width: 330px; max-height: calc(100vh - 100px); overflow-y: auto;
+  background: var(--surface); border-radius: 12px; padding: 10px 14px 12px; font-size: 13.5px; line-height: 1.45; color: var(--ink);
+  box-shadow: 0 10px 34px rgba(60, 35, 10, .32), 0 0 0 1px #e2cf9f, inset 0 0 0 1.5px var(--gold-l); }
+.rtour-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.rtour-head b { color: var(--accent); white-space: nowrap; }
+.rtour-dots { display: flex; gap: 3px; flex: 1; }
+.rtour-dots i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line); }
+.rtour-dots i.ok { background: var(--gold); box-shadow: none; }
+.rtour-dots i.now { background: var(--gold-l); box-shadow: inset 0 0 0 2px var(--gold); }
+.rtour-x { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 13px; padding: 0 2px; }
+.rtour-x:hover { color: var(--accent); }
+.rtour-title { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-weight: 700; font-size: 15.5px; }
+.rtour-text { margin-top: 4px; }
+.rtour-acts { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+.rtour-acts .button { padding: 6px 14px; font-size: 13.5px; }
+.rtour-go { text-decoration: none; }
+.rtour-ring { position: fixed; z-index: 330; pointer-events: none; border-radius: 10px; border: 3px solid #f0c040;
+  box-shadow: 0 0 0 4px rgba(240, 192, 64, .28), 0 0 18px rgba(240, 192, 64, .55); animation: rtourPulse 1.4s ease-in-out infinite; }
+@keyframes rtourPulse { 50% { box-shadow: 0 0 0 8px rgba(240, 192, 64, .12), 0 0 26px rgba(240, 192, 64, .7); } }
+.rtour-arrow { position: fixed; z-index: 340; width: 48px; height: 60px; pointer-events: none; }
+.rtour-arrow svg { width: 48px; height: 60px; display: block; overflow: visible; animation: rtourBob .8s ease-in-out infinite alternate; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+.rtour-arrow path { fill: #f3c64a; stroke: #7a4f06; stroke-width: 2.5px; stroke-linejoin: round; }
+.rtour-arrow--up svg { transform: rotate(180deg); animation-name: rtourBobUp; }
+@keyframes rtourBob { to { transform: translateY(-7px); } }
+@keyframes rtourBobUp { from { transform: rotate(180deg); } to { transform: rotate(180deg) translateY(-7px); } }
+.rtour-say { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(calc(-50% + var(--shift, 0px))); white-space: nowrap;
+  background: #2a2017; color: #fbf3e2; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+.rtour-arrow--up .rtour-say { bottom: auto; top: calc(100% + 4px); }
+@media (max-width: 600px) {
+  .rtour-card { left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 44vh; padding: 8px 11px 10px; font-size: 12.8px; }
+  .rtour-card--top { top: 60px; bottom: auto; }
+  .rtour-title { font-size: 14.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .rtour-ring, .rtour-arrow svg { animation: none; } }

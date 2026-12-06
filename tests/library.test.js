@@ -384,3 +384,28 @@ test('слова из чтения → игра: уровень не выше у
   assert.deepStrictEqual(RF.fromReader(cards, '', labels), [], 'уровень ученика не выбран — в игру ничего');
   assert.strictEqual(RF.bare('ο Αγώνας'), 'Αγώνας'); assert.strictEqual(RF.bare('ένας άντρας'), 'ένας άντρας', 'только ο/η/το/οι/τα — как в игре');
 });
+
+test('тур по читалке: состояние в хранилище (не в аккаунте), «пройден или пропущен»; тексты на каждый шаг library/tour.js', () => {
+  const mem = {}, S = ReaderStore(memStorage(mem));
+  assert.equal(S.tour.get(), null);
+  assert.equal(S.tour.over(), false);
+  S.tour.set({ on: true, done: ['word'], n0: 2 });
+  assert.deepEqual(S.tour.get(), { on: true, done: ['word'], n0: 2 });
+  assert.equal(S.tour.over(), false, 'идёт — игре ещё ждать');
+  assert.ok(!Object.values(ReaderStore.KEYS).includes(ReaderStore.TOUR_KEY), 'тур — не в KEYS: в аккаунт не едет');
+  const raw = S.raw();
+  S.tour.set({ finished: true });
+  assert.equal(S.raw(), raw, 'тур не меняет снимок читалки для аккаунта');
+  assert.ok(S.tour.over());
+  S.tour.set({ skipped: true });
+  assert.ok(S.tour.over());
+  S.tour.set(null);
+  assert.equal(S.tour.get(), null, 'заново — с начала');
+  assert.equal(ReaderStore(null).tour.over(), false, 'без хранилища — не падает');
+  ReaderStore(null).tour.set({ finished: true });
+  // каждый шаг тура — с текстом
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'library', 'tour.js'), 'utf8');
+  const ids = [...src.slice(src.indexOf('const STEPS = ['), src.indexOf('];', src.indexOf('const STEPS = ['))).matchAll(/\{ id: "(\w+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['word', 'popover', 'remember', 'margin', 'phrase', 'deck', 'level', 'export', 'own', 'back']);
+  for (const id of ids) assert.ok(LibText.tour.steps[id] && LibText.tour.steps[id].text, `текст шага «${id}»`);
+});

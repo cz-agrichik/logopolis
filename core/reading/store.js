@@ -26,6 +26,9 @@ const ReaderStore = (() => {
   // прежние версии: один свой текст без названия; список лемм вместо карточек
   const LEGACY = { text: 'greek-reader:own-text', lemmas: 'greek-reader:remembered-lemmas:v1' };
   const GAME_KEY = 'greekgame.learn.v1';   // сохранение обучения игры (Learn.KEY) — только читаем
+  // тур по читалке (library/tour.js) — не в KEYS: в аккаунт не едет. { on: true, done: [шаги], n0 } — идёт
+  // (n0 — сколько было карточек на старте); { finished: true } — пройден; { skipped: true } — пропущен. Игра ждёт его в туре по учёбе.
+  const TOUR_KEY = 'greek-reader:tour';
   const LEVELS = W.LEVELS;
   /** Статус слова в игре: чем дальше, тем больше. */
   const RANK = { new: 1, learning: 2, learned: 3 };
@@ -179,6 +182,13 @@ const ReaderStore = (() => {
       on: () => get(KEYS.margin) !== 'off',
       set(on) { set(KEYS.margin, on ? 'on' : 'off'); },
     };
+    /** Тур по читалке: состояние (null — не начинали) и запись. Не записалось — не страшно: тур просто начнётся заново. */
+    const tour = {
+      get() { const v = json(TOUR_KEY); return v && typeof v === 'object' ? v : null; },
+      set(v) { try { set(TOUR_KEY, JSON.stringify(v)); } catch (e) { /* хранилище недоступно */ } },
+      /** Пройден или пропущен — игре можно идти дальше. */
+      over() { const v = this.get(); return !!(v && (v.finished || v.skipped)); },
+    };
 
     /** Что учится и выучено в игре — по сохранению обучения: { words: Map(ключ слова → new | learning | learned), level }.
      *  Прогресс — у слова (ключ — wordKey, как Decks.wordKey); level — самая высокая включённая встроенная колода. */
@@ -206,7 +216,7 @@ const ReaderStore = (() => {
     // ---------- аккаунт ----------
     const hashes = new Map();   // id → { key, hash }: не считать отпечаток заново, пока текст не менялся
     return {
-      texts, deck, level, margin, game,
+      texts, deck, level, margin, game, tour,
       /** Снимок для аккаунта: { texts: { id: { title, updated, hash } }, deck, level, margin }; null — хранилища нет.
        *  Сами тексты — ownTexts(), по документу на текст; длиннее SYNC_MAX_CHARS — не берём. */
       snapshot() {
@@ -257,7 +267,7 @@ const ReaderStore = (() => {
     return { add, added: Object.keys(add).length };
   }
 
-  return Object.assign(open, { KEYS, GAME_KEY, LEVELS, LIMITS, SYNC_MAX_CHARS, hasGreek, titleOf, hash, summary, isEmpty, bestStatus, deckBackup, deckRestore });
+  return Object.assign(open, { KEYS, GAME_KEY, TOUR_KEY, LEVELS, LIMITS, SYNC_MAX_CHARS, hasGreek, titleOf, hash, summary, isEmpty, bestStatus, deckBackup, deckRestore });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ReaderStore;

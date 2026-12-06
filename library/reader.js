@@ -1153,7 +1153,22 @@
   });
   }
 
-  window.GreekReader = { start, fail, myLevel: () => { loadGame(); return myLevel(); } };
+  /** Слово для тура по читалке (library/tour.js): изменённая форма глагола с переводом — карточка покажет и форму, и словарное
+   *  слово (έχει — от έχω); нет такой — любая изменённая форма, потом — первое слово. Не в обороте и ближе к началу. */
+  function tourWord() {
+    if (!data) return null;
+    let pick = -1;
+    for (let i = 0; i < data.words.length && i < 600; i++) {
+      const word = data.words[i];
+      if (data.phrasesOfWord.has(i) || word.unknown || !word.ru || /PROPN|AUX/.test(word.upos) || cards[word.key]) continue;
+      if (!cardKit.wordInfo(word).inflected) continue;
+      if (word.upos === "VERB") { pick = i; break; }
+      if (pick < 0) pick = i;
+    }
+    return wordElements[pick] || book.querySelector(".word");
+  }
+
+  window.GreekReader = { start, fail, myLevel: () => { loadGame(); return myLevel(); }, tourWord, ready: () => started && Boolean(data) };
   // Самодостаточный файл: данные уже на странице.
   if (window.GREEK_BOOK_DATA) start(window.GREEK_BOOK_DATA);
 })();

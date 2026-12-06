@@ -3,6 +3,8 @@
 //  Первый экран нового игрока (в чём игра + обучение + второй путь — «Только учёба») и обучение «Первые шаги»: карточка задания
 //  над картой и стрелка «жми сюда». В «Только учёбе» (Game.studyView) — тур по дэшборду учёбы: своя карточка в углу экрана,
 //  та же стрелка (STUDY_TOUR_STEPS, тексты — Cat.studyTour; цели — места дэшборда с data-tour-at, ui/desktop/dash.js).
+//  Библиотеку тур показывает в самой книге: шаг «Библиотека — в деле» открывает рассказ с туром по читалке (library/tour.js),
+//  а когда тот пройден или пропущен (ReaderStore().tour.over()), шаг засчитывается сам.
 //  Шаги, проверка и награда — в ядре (core/city/tutorial.js), тексты шагов — Cat.tutorial (content/ru/lexicon.js).
 //  Стрелка и рамка висят поверх страницы (position: fixed) и не ловят клики; их место пересчитывается
 //  каждые 250 мс (main.js), после перерисовки панели и карты, при прокрутке и смене размера окна.
@@ -121,7 +123,7 @@ const Tutorial = {
     const b = e.target.closest('[data-tour]');
     if (!b) return;
     const a = b.dataset.tour;
-    if (a === 'ack') { const got = Game.tourAck(b.dataset.step, this.rounds()); if (got.length) this.tourReward(got); return this.update(); }
+    if (a === 'ack' || a === 'later') { const got = Game.tourAck(b.dataset.step, this.rounds()); if (got.length) this.tourReward(got); return this.update(); }
     if (a === 'fold') { this.tourFolded = !this.tourFolded; return this.update(); }
     if (a === 'skip') {
       Game.tourSkip(); this.update(); Dash.render(true);
@@ -131,6 +133,7 @@ const Tutorial = {
   /** Тур ещё раз с начала (кнопка внизу дэшборда). */
   tourAgain() {
     Game.tourStart(this.rounds(), true);
+    readerStore().tour.set(null);   // и тур по читалке — заново
     this.tourFolded = false; this.lastKey = null;
     $('#dash').scrollTop = 0;
     Dash.render(true); this.update();
@@ -158,9 +161,12 @@ const Tutorial = {
         <button class="tut-btn" data-tour="skip" title="Пропустить тур">✕</button></div>
       <div class="tut-body">
         <div class="tut-title"><span class="tut-ic">${L.icon}</span><span>${esc(L.title)}</span>${folded && S.info
-          ? `<button class="btn small gold tut-ack-inline" data-tour="ack" data-step="${S.id}">Понятно →</button>` : ''}</div>
+          ? `<button class="btn small gold tut-ack-inline" data-tour="ack" data-step="${S.id}">Понятно →</button>`
+          : folded && S.mark ? `<a class="btn small gold tut-ack-inline" href="library/read.html?book=${encodeURIComponent(Dash.tourBook())}&amp;tour">${esc(L.go)}</a>` : ''}</div>
         ${folded ? '' : `<div class="tut-text">${esc(L.text)}</div>
         ${S.info ? `<div class="tut-acts"><button class="btn small gold" data-tour="ack" data-step="${S.id}">Понятно →</button></div>`
+          : S.mark ? `<div class="tut-acts"><a class="btn small gold" href="library/read.html?book=${encodeURIComponent(Dash.tourBook())}&amp;tour">${esc(L.go)}</a>
+            <button class="link" data-tour="later" data-step="${S.id}">${esc(L.later)}</button></div>`
           : `<div class="tut-extra">Жмите «📜 Учиться» — ${S.round} ${plural(S.round, 'карточка', 'карточки', 'карточек')}.</div>`}`}
       </div>`;
   },
@@ -174,10 +180,7 @@ const Tutorial = {
       case 'progress': return at('progress', 'Прогресс', true);
       case 'pace': return at('pace', 'Темп', true);
       case 'library': return at('library', 'Книги', true);
-      case 'cards': return at('cards', '«Запомнить»');
-      case 'margin': return at('margin', 'Поля');
-      case 'own': return at('own', 'Свой текст');
-      case 'export': return at('export', 'Экспорт');
+      case 'export': return at('export', 'Импорт и экспорт');
       case 'game': return { el: $('#accountBtn'), say: 'Режим — здесь', key: 'tour:game' };
     }
     return null;
@@ -187,6 +190,8 @@ const Tutorial = {
   tick() {
     if (!Game.state || !this.card) return;
     if (Game.studyView()) {   // «Только учёба»: идёт только тур по учёбе (обучение игре ждёт, пока вернутся в город)
+      const cur = Game.tourCurrent();
+      if (cur && cur.mark && readerStore().tour.over()) Game.tourAck(cur.id, this.rounds());   // тур по читалке пройден — дальше
       const got = Game.tourCheck(this.rounds());
       if (got.length) this.tourReward(got);
       if (!this.overlay() && this.tourFinishPending) { this.tourFinishPending = false; this.showTourFinish(); }

@@ -289,8 +289,6 @@ body.up-mode .tile.up-max::before { content: '★'; position: absolute; left: 2p
   .d-chart { gap: 3px; height: 120px; }
   .d-col small { font-size: 9px; bottom: -17px; }
   .d-bar-v { font-size: 10px; }
-  .d-mock { grid-template-columns: minmax(0, 1fr); }
-  .mk-margin { margin-top: 0; }
   .d-hw { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; font-size: 13px; }
   .acc-view-opts { grid-template-columns: 1fr; }
   .wc-study { flex-direction: column; align-items: stretch; }
