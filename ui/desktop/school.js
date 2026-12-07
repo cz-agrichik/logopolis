@@ -39,6 +39,7 @@ const School = {
 
   open(sec) {
     if (sec) this.sec = sec;
+    Metrika.event('Справка и настройки', '«Обучение»', (SCHOOL_SECTIONS.find(s => s.id === this.sec) || {}).title || this.sec);
     UI.cancelPlacing();
     $('#school').classList.remove('hidden');
     if (!this.bound) this.bind();
@@ -412,7 +413,7 @@ const School = {
       });
       return;
     }
-    if ('newgame' in d) return this.confirm('Начать город заново? Город, знания и Логос начнутся с медно-каменного века. <b>Колоды и выученные слова сохранятся.</b>', 'Новая игра', () => { Learn.save(); Game.newGame(); });
+    if ('newgame' in d) return this.confirm('Начать город заново? Город, знания и Логос начнутся с медно-каменного века. <b>Колоды и выученные слова сохранятся.</b>', 'Новая игра', () => { Learn.save(); Metrika.eventAfterReload('Город', 'новая игра'); Game.newGame(); });
     if ('resetLearning' in d) return this.confirm('Сбросить обучение? Все слова снова станут новыми, журнал и статистика обнулятся. Город и Логос не тронутся.', 'Сбросить обучение', () => {
       Decks.resetLearning(s); Learn.save(); this.render(); UI.renderAll(); UI.toast('Обучение сброшено');
     });

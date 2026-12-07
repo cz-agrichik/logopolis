@@ -123,11 +123,11 @@ const AccountUI = {
     const s = Account.state, on = Account.signedIn();
     const via = on ? `${esc(this.NAMES[s.provider])}${s.email ? ' · ' + esc(s.email) : s.username ? ' · @' + esc(s.username) : ''}` : 'без входа · только в этом браузере';
     const nameRow = editName
-      ? `<form class="acc-name" data-acc-name><input name="n" maxlength="40" value="${esc(s.name || '')}" placeholder="Как вас называть в игре" autocomplete="nickname">
+      ? `<form class="acc-name" data-acc-name><input class="ym-disable-keys" name="n" maxlength="40" value="${esc(s.name || '')}" placeholder="Как вас называть в игре" autocomplete="nickname">
           <button class="btn small gold" type="submit">Сохранить</button><button class="btn small ghost" type="button" data-action="acc-name-cancel">Отмена</button></form>`
       : s.name ? `<b>${esc(s.name)}</b> <button class="link" data-action="acc-name-edit">✎ изменить имя</button>`
       : `<b class="dim">Имя не задано</b> <button class="link" data-action="acc-name-edit">✎ задать имя</button>`;
-    const who = `<div class="acc-who">${on && s.photo ? `<img src="${esc(s.photo)}" alt="" referrerpolicy="no-referrer">` : '<span class="acc-av">👤</span>'}
+    const who = `<div class="acc-who ym-hide-content">${on && s.photo ? `<img src="${esc(s.photo)}" alt="" referrerpolicy="no-referrer">` : '<span class="acc-av">👤</span>'}
         <div class="acc-who-t">${nameRow}<small>${via}</small></div></div>`;
     UI.showModal(`<div class="acc-modal"><div class="dim">Прогресс</div><h2>${on ? 'Вы вошли' : 'Вход'}</h2>
       ${on ? `${who}<p>Город и учёба — слова, колоды, настройки — хранятся в аккаунте${Account.unsent() ? ' (последние изменения запишем, как только будет связь)' : ''}:
@@ -152,6 +152,7 @@ const AccountUI = {
   setView(view) {
     if ((view === 'study') === Game.studyView()) return UI.closeModal();
     const r = Game.setView(view, Tutorial.rounds());
+    Metrika.event('Режим', 'переключили на', view === 'study' ? 'только учёбу' : 'игру'); UI.trackUser();
     UI.closeModal();
     Dash.apply();
     if (view !== 'study') { UI.lastPanel = null; UI.renderMap(); UI.renderAll(); }
@@ -187,16 +188,18 @@ const AccountUI = {
       if (wasSyncing) this.after(ctx);   // окно «Сверяемся…» — вернуть туда, откуда входили
       else if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.label; }
       if (r.error !== 'cancelled') UI.toast(esc(this.errorText(r.error, p)));
+      Metrika.event('Вход', 'не получилось', r.error || 'failed');
       return;
     }
     if (r.result === 'ask') return this.showChoice(ctx);
     if (this.reloadIfNeeded()) return;   // в этом браузере учёбы не было — взяли её из аккаунта
     const s = Account.state;
-    UI.toast(`👤 Вы вошли через ${this.NAMES[p]}${s.name ? ': <b>' + esc(s.name) + '</b>' : ''}`
+    Metrika.goal('signin'); Metrika.event('Вход', 'вошли через', this.NAMES[p]); UI.trackUser();
+    UI.toast(`👤 Вы вошли через ${this.NAMES[p]}${s.name ? ': <b class="ym-hide-content">' + esc(s.name) + '</b>' : ''}`
       + (r.result === 'pending' ? '. С аккаунтом сверимся, как только будет связь' : ''));
     this.after(ctx);
   },
-  guest(ctx) { Account.chooseGuest(); this.after(ctx); },
+  guest(ctx) { Metrika.event('Вход', 'выбрали «без входа»'); Account.chooseGuest(); this.after(ctx); },
   /** Сохранить имя в игре (форма в окне «Вход и прогресс»). */
   async saveName(form) {
     const btn = form.querySelector('[type=submit]');
@@ -207,7 +210,7 @@ const AccountUI = {
     if (r.result === 'ask') return this.showChoice('panel');
     if (r.result === 'stale') return;   // окно «Этот браузер устарел» уже на экране
     if (this.reloadIfNeeded()) return;
-    UI.toast(r.result === 'pending' ? '👤 Имя сохранено здесь — в аккаунт запишем, как только будет связь' : `👤 Теперь вы — <b>${esc(Account.state.name)}</b>`);
+    UI.toast(r.result === 'pending' ? '👤 Имя сохранено здесь — в аккаунт запишем, как только будет связь' : `👤 Теперь вы — <b class="ym-hide-content">${esc(Account.state.name)}</b>`);
     this.showPanel();
   },
 
@@ -239,14 +242,14 @@ const AccountUI = {
     const L = v.learn, n = L ? Learn.summary(L) : null, C = v.city;
     const learn = L == null ? '—' : Learn.isEmptySnap(L) ? 'ещё не начинали' : esc(this.learnText(L));
     const city = C == null ? '—' : Game.isNewCity(C) ? 'только начат' : esc(this.cityText(C));
-    return `<div class="acc-ver-l">Имя в игре: <b>${v.name ? esc(v.name) : '—'}</b></div>
+    return `<div class="acc-ver-l">Имя в игре: <b class="ym-hide-content">${v.name ? esc(v.name) : '—'}</b></div>
       <div class="acc-ver-l">Город: <b>${city}</b></div>${C && C.lastSave ? `<small>${this.when(C.lastSave, 'сохранён')}</small>` : ''}
       <div class="acc-ver-l">Учёба: <b>${learn}</b></div>${n && n.last ? `<small>${this.when(n.last, 'последнее занятие')}</small>` : ''}
       <div class="acc-ver-l">Читалка: <b>${v.library == null ? '—' : esc(this.libraryText(v.library))}</b></div>`;
   },
   /** Что пропадёт у victim, если взять winner (Account.losses), списком. */
   lossList(victim, winner) {
-    const items = Account.losses(victim, winner).map(k => k === 'name' ? `имя в игре «${esc(victim.name)}»`
+    const items = Account.losses(victim, winner).map(k => k === 'name' ? `имя в игре «<span class="ym-hide-content">${esc(victim.name)}</span>»`
       : k === 'city' ? `город: ${esc(this.cityText(victim.city))}`
       : k === 'learn' ? `учёба: ${esc(this.learnText(victim.learn))}`
       : k === 'library' ? `читалка: ${esc(this.libraryText(victim.library))}` : esc(k));
@@ -340,7 +343,7 @@ const AccountUI = {
     if (!r.ok) { UI.toast('Не получилось — попробуйте ещё раз'); return this.showChoice(); }
     if (this.reloadIfNeeded()) return;   // взяли учёбу из аккаунта
     const s = Account.state;
-    UI.toast((c && c.login ? `👤 Вы вошли через ${this.NAMES[s.provider]}: <b>${esc(s.name)}</b>. ` : '👤 ')
+    UI.toast((c && c.login ? `👤 Вы вошли через ${this.NAMES[s.provider]}: <b class="ym-hide-content">${esc(s.name)}</b>. ` : '👤 ')
       + (f.which === 'local' ? 'В аккаунте теперь — как в этом браузере' : 'В этом браузере теперь — как в аккаунте')
       + (r.pending ? ' (в аккаунт запишем, как только будет связь)' : ''));
     if (ctx === 'start') return UI.closeModal();

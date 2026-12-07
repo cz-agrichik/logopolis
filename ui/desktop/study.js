@@ -19,6 +19,7 @@ const Study = {
     this.tasks = round.tasks;
     this.i = 0; this.earned = 0; this.right = 0; this.wrong = 0; this.learnedNow = 0; this.ended = false;
     this.open = true;
+    Metrika.event('Учёба', 'раундов начато');
     $('#study').classList.remove('hidden');
     if (!this.bound) this.bind();
     this.render();
@@ -50,9 +51,10 @@ const Study = {
   grade(p, correct, type = 'gr2ru') {
     const { event: ev, gain } = Lesson.answer(Learn.state, p, correct, type, Game.logosMult(), Game.mistakeLogos());
     if (ev === 'needtype') this.needType = true;
-    if (ev === 'learned') { this.learnedNow++; this.justLearned = (this.justLearned || 0) + 1; }
+    if (ev === 'learned') { this.learnedNow++; this.justLearned = (this.justLearned || 0) + 1; Metrika.event('Учёба', 'выучено слов'); }
     if (correct) this.right++;
     else this.wrong++;
+    Metrika.event('Учёба', 'ответов'); Metrika.event('Учёба', correct ? 'верных' : 'ошибок'); Metrika.event('Учёба', 'задания', (Cat.tasks[type] || {}).name || type);
     if (gain) { Game.addLogos(gain); this.earned += gain; }   // с «Учением Зенона» и ошибка приносит 1 λ
     this.renderHead();
     if (gain) {
@@ -168,7 +170,13 @@ const Study = {
     $('#stProgress').style.width = '100%';
     const total = this.right + this.wrong;
     const p = Decks.pending(Learn.state);
-    if (!this.ended) { this.ended = true; Lesson.finish(Learn.state); }
+    if (!this.ended) {
+      this.ended = true; Lesson.finish(Learn.state);
+      // Метрика: раунд пройден (цель «учатся»), самый первый — ещё и «начали учиться»
+      Metrika.goal('round');
+      if (Learn.state.stats.rounds === 1) Metrika.goal('first_round');
+      Metrika.event('Учёба', 'раундов пройдено', Game.studyView() ? 'в «Только учёбе»' : 'в игре');
+    }
     Session.saveAll();
     $('#stBody').className = 'st-body type-end';
     $('#stBody').innerHTML = `<div class="end">

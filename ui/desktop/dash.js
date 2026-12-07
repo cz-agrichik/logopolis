@@ -83,7 +83,7 @@ const Dash = {
     const when = p.due ? 'Слова ждут — самое время.' : next < Infinity ? `Следующее повторение — через ${fmtDur(next - Date.now())}.` : 'Повторять пока нечего — начните с новых слов.';
     const fire = st.days ? `<b>${st.days}</b><small>${plural(st.days, 'день', 'дня', 'дней')} подряд${st.today ? '' : ' — продолжите сегодня'}</small>` : '<b>0</b><small>дней подряд — начните серию</small>';
     return `<section class="d-card d-hero" data-tour-at="dash">
-      <div class="d-hello"><span class="greek d-hi">${hello}${name ? ', ' + esc(name) : ''}!</span>
+      <div class="d-hello"><span class="greek d-hi">${hello}${name ? `, <span class="ym-hide-content">${esc(name)}</span>` : ''}!</span>
         <small><span class="greek">${DASH_GREEK_DAYS[now.getDay()]}</span> · ${esc(date)}</small></div>
       <div class="d-go">
         <button class="study-btn d-go-btn ${p.due || p.newNow ? '' : 'quiet'}" id="dashGo" data-dash="study">📜 Учиться</button>

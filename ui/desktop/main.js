@@ -29,6 +29,7 @@
   Account.load();   // вход: гость этого браузера или Google / Telegram (platform/account.js)
   AccountUI.init();
   Dash.init();   // «Только учёба» (Game.state.view): дэшборд учёбы вместо города — город при этом работает как обычно
+  UI.trackUser();   // Метрика: режим, вход, что учим, эпоха (platform/metrika.js)
 
   // Первый экран. Совсем новый игрок: в чём игра и обучение (Tutorial.showWelcome) → «Где хранить прогресс?» (вход, AccountUI) →
   // «Что будем учить?» → игра с обучением или без.

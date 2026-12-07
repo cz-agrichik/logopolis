@@ -9,6 +9,9 @@
   "use strict";
 
   const T = LibText.tour;
+  const metrika = (typeof Metrika !== "undefined" && Metrika) || { goal() {}, event() {} };   // Яндекс Метрика (platform/metrika.js)
+  /** Шаг для Метрики: «03 Запомните слово» — с номером, чтобы шаги шли по порядку (воронка). */
+  const label = S => `${String(STEPS.indexOf(S) + 1).padStart(2, "0")} ${T.steps[S.id].title}`;
   const store = ReaderStore((() => { try { return window.localStorage || null; } catch (error) { return null; } })());
   const $ = selector => document.querySelector(selector);
   /** Шаги по порядку; action — засчитывается сам, когда сделано (остальные закрывает «Понятно»). */
@@ -63,11 +66,12 @@
     return null;
   }
   function complete(S) {
-    if (!state.done.includes(S.id)) state.done.push(S.id);
+    if (!state.done.includes(S.id)) { state.done.push(S.id); metrika.event("Тур по читалке", "шаги", label(S)); }
     const next = current();
     if (next && next.id === "back") {   // последний шаг — тур пройден: игра засчитает «Библиотеку», даже если уйти по ссылке в шапке
       final = true;
       state = { finished: true };
+      metrika.event("Тур по читалке", "пройден до конца");
     }
     save();
     // карточка слова своё отслужила — убрать её (Esc читалки), чтобы не закрывала поля и текст; ссылка «Библиотека» — в шапке
@@ -79,7 +83,7 @@
     if (!b) return;
     const a = b.dataset.rt;
     if (a === "ok") { const S = current(); if (S) complete(S); }
-    if (a === "skip") { state = { skipped: true }; save(); return hide(); }
+    if (a === "skip") { const S = current(); metrika.event("Тур по читалке", "пропустили на шаге", S ? label(S) : "—"); state = { skipped: true }; save(); return hide(); }
     if (a === "stay") return hide();
     update();
   }

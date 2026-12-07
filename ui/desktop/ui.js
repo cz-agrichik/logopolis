@@ -65,7 +65,7 @@ const UI = {
       if (e.key === 'F1' || e.key === '?') { e.preventDefault(); Pedia.open(); }
     });
     // события ядра
-    Bus.on('log', () => this.renderLog());
+    Bus.on('log', e => { this.renderLog(); this.trackLog(e && e.entry); });
     Bus.on('raid', r => Game.studyView() ? null : this.toast(r.shielded ? '🧱 Циклопические стены отразили набег «народов моря»!'
       : r.tribute ? Msg.tributeLine(r) + '.'
       : `⚔️ Набег «народов моря»! Унесли ${Math.round(r.pct * 100)}% всех запасов. Защитят только Циклопические стены.`));
@@ -74,6 +74,32 @@ const UI = {
     $('#buffbar').addEventListener('click', e => { if (e.target.closest('[data-ship]')) this.showShip(); });
     this.renderMap();
     this.renderAll();
+  },
+
+  // ---------------- Метрика (platform/metrika.js): действия в городе — счётчиками, новая эпоха — целью ----------------
+  /** Запись летописи → событие Метрики «Город → …». Только то, что делает сам игрок (не события и не досчёт «пока вас не было»). */
+  trackLog(e) {
+    if (!e) return;
+    const p = e.p || {}, name = t => (Cat.bld[t] || {}).name || t;
+    const simple = { upgraded: 'улучшений', goat: 'поймано коз и вакханок', shipLoaded: 'корабли загружены', sold: 'продано зданий',
+      rebuilt: 'перестроено зданий', demolished: 'снесено зданий', stashed: 'чудеса — на склад' };
+    if (e.k === 'built') Metrika.event('Город', 'построено', name(p.type));
+    else if (e.k === 'wonderBuilt') Metrika.event('Город', 'чудеса', name(p.type));
+    else if (e.k === 'tech') Metrika.event('Город', 'знания', p.mode === 'labor' ? 'через силу' : 'с умом');
+    else if (e.k === 'rite') Metrika.event('Город', 'обряды', (Cat.rite[p.id] || {}).name || p.id);
+    else if (e.k === 'epoch') { Metrika.event('Город', 'новая эпоха', (Cat.epochs[p.epoch] || {}).name || p.epoch); this.trackUser(); }
+    else if (simple[e.k]) Metrika.event('Город', simple[e.k]);
+  },
+  /** Кто играет (параметры посетителя): режим, вход, набор слов, эпоха, обучение — для сегментов; без личных данных. */
+  trackUser() {
+    const s = Game.state, t = s.tutorial || {}, a = Account.state || {}, plan = Learn.state && Decks.planOf(Learn.state);
+    Metrika.user({
+      'Режим': Game.studyView() ? 'только учёба' : 'игра',
+      'Вход': Account.signedIn() ? ({ google: 'Google', telegram: 'Telegram' }[a.provider] || a.provider) : 'без входа',
+      'Набор слов': plan ? Cat.plans[plan].name : 'свой набор колод',
+      'Эпоха': (Cat.epochs[s.epoch] || {}).name || String(s.epoch),
+      'Обучение': t.on ? 'идёт' : t.finished ? 'пройдено' : t.skipped ? 'пропущено' : t.offer ? (t.deferred ? 'отложено (только учёба)' : 'не начато') : t.veteran ? 'новая игра' : '—',
+    });
   },
 
   setTab(tab) {
@@ -304,6 +330,7 @@ const UI = {
     }
     const g = Game.gather(tile);
     if (g) {
+      Metrika.event('Город', 'собрано руками');
       this.floatText(el, `+${g.amt} ${Cat.res[g.res].icon}`);
       el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
       this.renderTop();
@@ -880,6 +907,7 @@ const UI = {
   },
   pickPlan(id) {
     const s = Learn.state;
+    Metrika.event('Учёба', 'набор слов', id === 'keep' ? 'оставили как было' : (Cat.plans[id] || {}).name || id);
     delete Game.state.planPending;
     if (id !== 'keep') {
       Decks.applyPlan(s, id); Learn.save();
@@ -887,7 +915,7 @@ const UI = {
       this.toast(`🎯 Учим: ${esc(Cat.plans[id].name)} — ${st.words} ${plural(st.words, 'слово', 'слова', 'слов')}`);
     }
     const study = this.planThenStudy; this.planThenStudy = false;
-    this.closeModal(); this.renderTop();
+    this.closeModal(); this.renderTop(); this.trackUser();
     if (School.isOpen()) School.render(true);
     Dash.render(true);
     if (study) Study.start();
@@ -925,7 +953,7 @@ const UI = {
     if (act === 'acc-view') return AccountUI.setView(a.dataset.view);
     if (act === 'plan-pick') return this.pickPlan(a.dataset.plan);
     if (act === 'plan-keep') return this.pickPlan('keep');
-    if (act === 'plan-manual') { delete Game.state.planPending; this.planThenStudy = false; this.closeModal(); return School.open('decks'); }
+    if (act === 'plan-manual') { Metrika.event('Учёба', 'набор слов', 'колоды вручную'); delete Game.state.planPending; this.planThenStudy = false; this.closeModal(); return School.open('decks'); }
     if (act === 'ship-load' || act === 'ship-buy') {
       const r = act === 'ship-load' ? Game.shipLoad(+a.dataset.alt || 0) : Game.shipBuy();
       if (r) {

@@ -181,6 +181,10 @@
     });
   }
 
+  // Яндекс Метрика (platform/metrika.js); нет её — заглушка
+  const metrika = (typeof Metrika !== "undefined" && Metrika) || { goal() {}, event() {} };
+  const fromTour = new URLSearchParams(location.search).has("tour");   // открыли из тура по учёбе (tour.js потом уберёт ?tour из адреса)
+
   // ───────────── read.html: книга ─────────────
   async function openBook(id) {
     const entry = books.find(b => b.id === id);
@@ -197,11 +201,13 @@
     const data = window.GREEK_BOOK_DATA;
     if (data && entry.title) data.title = entry.title;
     window.GreekReader.start(data);
+    metrika.event("Читалка", fromTour ? "открыли книгу из тура" : "открыли книгу", entry.title || id);
   }
 
   // ───────────── read.html: свой текст ─────────────
   // ?own — новый текст, ?own=<id> — сохранённый (сразу в читалку), ?own=<id>&edit — править
   async function openOwn(params) {
+    document.body.classList.add("ym-hide-content");   // свой текст — личный: в Вебвизор не записываем (только что нажимали)
     const id = params.get("own");
     const saved = id && store ? (() => { try { return store.get(id); } catch (error) { return null; } })() : null;
     const editing = !saved || params.has("edit");
@@ -241,7 +247,7 @@
       window.scrollTo(0, 0);
       return data;
     };
-    if (!editing) { read(saved); return; }
+    if (!editing) { read(saved); metrika.event("Читалка", "открыли свой текст"); return; }
 
     $("#own-file").addEventListener("change", event => {
       const file = event.target.files && event.target.files[0];
@@ -275,6 +281,7 @@
         warning = error && error.limit ? O.notSaved(O.errorText(error)) : O.storageFail;
       }
       read(item || { title: data.title, text }, note, warning);
+      metrika.event("Читалка", "разобрали свой текст", saved ? "правка" : "новый");
     });
   }
 

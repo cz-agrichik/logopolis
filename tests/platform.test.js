@@ -666,3 +666,60 @@ test('город в аккаунте: страница читалки (без г
   assert.equal((await lib.A.sync({ noLink: true })).result, 'ok');
   assert.equal(cityDoc(db, 'google:g-1'), city);
 });
+
+// ---------- Яндекс Метрика (platform/metrika.js) ----------
+test('Метрика: 5 целей (одинаковые — с паузой), события деревом по-русски пачкой, кто играет — без повторов, предел; без счётчика — тишина', async () => {
+  const path = require.resolve('../platform/metrika.js');
+  delete require.cache[path];
+  const M = require(path);
+  const calls = [];
+  delete globalThis.ym;
+  M.goal('round');   // счётчика нет (с диска, в тестах) — ничего не падает и не уходит
+  M.event('Учёба', 'ответов'); M.flush();
+  assert.equal(calls.length, 0);
+  globalThis.ym = (...a) => calls.push(a);
+  M.GAP = 30; M.last = {}; M.sent = 0;
+  M.goal('round'); M.goal('round'); M.goal('signin');   // та же цель сразу — подождёт GAP
+  assert.deepEqual(calls.map(c => c.slice(0, 3)), [[114153547, 'reachGoal', 'round'], [114153547, 'reachGoal', 'signin']]);
+  assert.equal(calls[0].length, 3, 'у цели нет подробностей — они в событиях');
+  await new Promise(r => setTimeout(r, 60));
+  assert.deepEqual(calls[2].slice(1), ['reachGoal', 'round']);
+  // события: копятся деревом, уходят одной пачкой; пустые — не уходят
+  calls.length = 0;
+  M.event('Город', 'построено', 'Поле'); M.event('Город', 'построено', 'Поле'); M.event('Город', 'построено', 'Хижина');
+  M.event('Обучение «Первые шаги»', 'шаги', '01 Соберите ресурсы руками'); M.add(['Учёба', 'ответов'], 5); M.event();
+  M.flush(); M.flush();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(1), ['params', { 'Город': { 'построено': { 'Поле': 2, 'Хижина': 1 } },
+    'Обучение «Первые шаги»': { 'шаги': { '01 Соберите ресурсы руками': 1 } }, 'Учёба': { 'ответов': 5 } }]);
+  // кто играет — только когда поменялось
+  calls.length = 0;
+  M.user({ 'Режим': 'только учёба' }); M.user({ 'Режим': 'только учёба' }); M.user({ 'Режим': 'игра' });
+  assert.deepEqual(calls.map(c => c[2]['Режим']), ['только учёба', 'игра']);
+  // событие перед перезагрузкой — в хранилище, после загрузки уходит со следующей пачкой
+  const mem = {};
+  globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  calls.length = 0;
+  M.eventAfterReload('Город', 'новая игра');
+  M.resume(); M.flush();
+  assert.deepEqual(calls.map(c => c.slice(1)), [['params', { 'Город': { 'новая игра': 1 } }]]);
+  assert.equal(mem[M.QUEUE_KEY], undefined, 'очередь отправлена и стёрта');
+  delete globalThis.localStorage;
+  // предел: своих событий за загрузку — не больше MAX (у Метрики 1000 за визит)
+  calls.length = 0; M.sent = M.MAX - 1;
+  M.event('a'); M.flush(); M.event('b'); M.flush();
+  assert.equal(calls.length, 1);
+  delete globalThis.ym;
+});
+
+test('Метрика: цели из кода — ровно 5 из GOALS (их заводят в Метрике), и каждая где-то шлётся', () => {
+  const fs = require('fs'), p = require('path');
+  const M = require('../platform/metrika.js');
+  const ROOT = p.join(__dirname, '..');
+  const files = ['ui/desktop', 'library'].flatMap(d => fs.readdirSync(p.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => p.join(d, f)));
+  const used = new Set();
+  for (const f of files) for (const m of fs.readFileSync(p.join(ROOT, f), 'utf8').matchAll(/[Mm]etrika\.goal\(\s*['"]([\w]+)['"]/g)) used.add(m[1]);
+  for (const id of used) assert.ok(M.GOALS[id], `цель «${id}» — в Metrika.GOALS`);
+  for (const id of Object.keys(M.GOALS)) assert.ok(used.has(id), `цель «${id}» нигде не шлётся`);
+  assert.deepEqual(Object.keys(M.GOALS), ['first_round', 'round', 'onboarding', 'signin', 'library_word']);
+});

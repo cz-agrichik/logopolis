@@ -65,6 +65,7 @@ const Tutorial = {
   /** Ответ на первом экране: с обучением, без — или путь «Только учёба» ('study': обучение игре — потом, тур по учёбе — сейчас).
    *  Дальше — вход и выбор колод (если их ещё не было). */
   welcome(go) {
+    Metrika.event('Первый экран', 'выбрали', go === 'study' ? 'только учёбу' : go ? 'игру с обучением' : 'игру без обучения');
     if (go === 'study') { Game.studyPath(this.rounds()); this.tourFolded = false; Dash.apply(); }
     else if (go) { Game.tutorialStart(this.rounds()); this.folded = false; } else Game.tutorialSkip();
     AccountUI.startNext();   // дальше — вход (если ещё не решали), «Что будем учить?», игра
@@ -81,6 +82,7 @@ const Tutorial = {
       <button class="btn gold" data-action="intro-tut">Начать с обучением →</button></div></div>`, { small: true, noX: true, sticky: true });
   },
   start() {
+    Metrika.event('Обучение «Первые шаги»', 'начали не с первого экрана');   // заново из «Эпохи» или из окна «Добро пожаловать в город»
     Game.tutorialStart(this.rounds());
     this.folded = false;
     if (!$('#modal').classList.contains('hidden')) UI.closeModal();
@@ -90,6 +92,8 @@ const Tutorial = {
   skip(confirm = false) {
     if (confirm) return UI.confirmModal('Обучение закончится, а λ за оставшиеся шаги вы не получите. Вернуть его можно во вкладке «Эпоха».',
       'Пропустить', () => { this.skip(); UI.toast('🎓 Обучение пропущено. Всё об игре — в Кипропедии «?».'); });
+    const cur = Game.tutorialCurrent();
+    Metrika.event('Обучение «Первые шаги»', 'пропустили на шаге', cur ? this.stepLabel(TUTORIAL_STEPS, Cat.tutorial, cur.id) : 'до начала');
     Game.tutorialSkip();
     if (!$('#modal').classList.contains('hidden')) UI.closeModal();
     UI.lastPanel = null; UI.renderPanel();   // во вкладке «Эпоха» появится «Пройти обучение»
@@ -123,15 +127,19 @@ const Tutorial = {
     const b = e.target.closest('[data-tour]');
     if (!b) return;
     const a = b.dataset.tour;
+    if (a === 'later') Metrika.event('Тур по учёбе', 'библиотека — «потом»');
     if (a === 'ack' || a === 'later') { const got = Game.tourAck(b.dataset.step, this.rounds()); if (got.length) this.tourReward(got); return this.update(); }
     if (a === 'fold') { this.tourFolded = !this.tourFolded; return this.update(); }
     if (a === 'skip') {
+      const cur = Game.tourCurrent();
+      Metrika.event('Тур по учёбе', 'пропустили на шаге', cur ? this.stepLabel(STUDY_TOUR_STEPS, Cat.studyTour, cur.id) : '—');
       Game.tourSkip(); this.update(); Dash.render(true);
       UI.toast('🎓 Тур пропущен. Показать снова — внизу экрана; всё об учёбе — в Кипропедии «?».');
     }
   },
   /** Тур ещё раз с начала (кнопка внизу дэшборда). */
   tourAgain() {
+    Metrika.event('Тур по учёбе', 'начали заново');
     Game.tourStart(this.rounds(), true);
     readerStore().tour.set(null);   // и тур по читалке — заново
     this.tourFolded = false; this.lastKey = null;
@@ -139,6 +147,8 @@ const Tutorial = {
     Dash.render(true); this.update();
   },
   tourReward(got) {
+    for (const id of got) Metrika.event('Тур по учёбе', 'шаги', this.stepLabel(STUDY_TOUR_STEPS, Cat.studyTour, id));
+    if (Game.state.tour && Game.state.tour.finished) { Metrika.event('Тур по учёбе', 'пройден до конца'); Metrika.goal('onboarding'); }
     for (const id of got) if (id === 'round') UI.toast(`🎓 ${esc(Cat.studyTour.steps.round.title)} — пройден!`);
     if (Game.state.tour && Game.state.tour.finished) { if (this.overlay()) this.tourFinishPending = true; else this.showTourFinish(); }
   },
@@ -186,13 +196,19 @@ const Tutorial = {
     return null;
   },
 
+  /** Шаг для Метрики: «03 Постройте поле» — с номером, чтобы шаги в отчёте шли по порядку (воронка). */
+  stepLabel(steps, texts, id) {
+    const i = steps.findIndex(S => S.id === id), L = texts.steps[id];
+    return `${String(i + 1).padStart(2, '0')} ${L ? L.title : id}`;
+  },
+
   /** Каждые 250 мс: проверить шаги, наградить, обновить карточку и стрелку. */
   tick() {
     if (!Game.state || !this.card) return;
     if (Game.studyView()) {   // «Только учёба»: идёт только тур по учёбе (обучение игре ждёт, пока вернутся в город)
       const cur = Game.tourCurrent();
-      if (cur && cur.mark && readerStore().tour.over()) Game.tourAck(cur.id, this.rounds());   // тур по читалке пройден — дальше
-      const got = Game.tourCheck(this.rounds());
+      const marked = cur && cur.mark && readerStore().tour.over() ? Game.tourAck(cur.id, this.rounds()) : [];   // тур по читалке пройден — дальше
+      const got = marked.concat(Game.tourCheck(this.rounds()));
       if (got.length) this.tourReward(got);
       if (!this.overlay() && this.tourFinishPending) { this.tourFinishPending = false; this.showTourFinish(); }
       return this.update();
@@ -204,6 +220,8 @@ const Tutorial = {
   },
   reward(got) {
     let sum = 0;
+    for (const g of got) Metrika.event('Обучение «Первые шаги»', 'шаги', this.stepLabel(TUTORIAL_STEPS, Cat.tutorial, g.id));
+    if (Game.state.tutorial && Game.state.tutorial.finished) { Metrika.event('Обучение «Первые шаги»', 'пройдено до конца'); Metrika.goal('onboarding'); }
     for (const g of got) {
       if (!g.logos) continue;
       sum += g.logos;

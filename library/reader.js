@@ -14,6 +14,10 @@
   const W = ReaderWords;
   const $ = selector => document.querySelector(selector);
   const book = $("#book");
+  // Яндекс Метрика (platform/metrika.js); нет её — заглушка
+  const metrika = (typeof Metrika !== "undefined" && Metrika) || { goal() {}, event() {} };
+  const KIND = { word: "слово", form: "форму", phrase: "оборот" };
+  const FORMAT = { anki: "Anki", quizlet: "Quizlet", brainscape: "Brainscape", csv: "таблица CSV" };
 
   // ───────────────────── Признаки разбора ─────────────────────
 
@@ -509,6 +513,7 @@
 
   pSentenceToggle.addEventListener("click", () => {
     showSentence = !showSentence;
+    if (showSentence) metrika.event("Читалка", "перевод предложения");
     pSentenceToggle.setAttribute("aria-expanded", String(showSentence));
     pSentenceText.hidden = !showSentence;
     if (currentElement) positionPopover(currentElement);
@@ -539,6 +544,7 @@
     const [main, ...rest] = units;
     const card = cards[main.key];
     pActions.replaceChildren();
+    const kindOf = unit => unit.what === P.phrase ? "phrase" : unit.what === P.form ? "form" : "word";
     if (!card) {
       pActions.append(button(main.button, "button", () => {
         const rect = currentElement.getBoundingClientRect();
@@ -546,6 +552,7 @@
         if (updateCards(next => { next[fresh.key] = fresh; })) {
           flyToDeck(rect, cardKit.view(fresh));
           lastAddedKey = fresh.key;
+          metrika.goal("library_word"); metrika.event("Читалка", "запомнили", KIND[kindOf(main)]);
         }
       }));
     } else if (card.status !== "learned") {
@@ -554,6 +561,7 @@
       pActions.append(
         status,
         button(P.learnedBtn, "button button--quiet", () => {
+          metrika.event("Читалка", "отметили «Выучил»");
           updateCards(next => { next[card.key].status = "learned"; next[card.key].learnedAt = new Date().toISOString(); });
           toast(P.movedToLearned);
         }),
@@ -574,7 +582,7 @@
       else extra.append(button(unit.link, "link-button", () => {
         const rect = currentElement.getBoundingClientRect();
         const fresh = unit.make();
-        if (updateCards(next => { next[fresh.key] = fresh; })) { flyToDeck(rect, cardKit.view(fresh)); lastAddedKey = fresh.key; }
+        if (updateCards(next => { next[fresh.key] = fresh; })) { flyToDeck(rect, cardKit.view(fresh)); lastAddedKey = fresh.key; metrika.goal("library_word"); metrika.event("Читалка", "запомнили", KIND[kindOf(unit)]); }
       }));
     }
     pError.textContent = storageError;
@@ -584,6 +592,7 @@
   function showPopover(element) {
     const word = data.words[Number(element.dataset.i)];
     if (!word) return;
+    metrika.event("Читалка", "нажали", data.phraseOfWord(Number(element.dataset.i)) ? "оборот" : "слово");
     const info = cardKit.wordInfo(word);
 
     if (currentElement) currentElement.classList.remove("word--selected");
@@ -951,6 +960,7 @@
     }
     const content = ReaderExport.build(kind, list, LibText.exportLabels);
     download(exporter.filename, content, exporter.bom);
+    metrika.event("Читалка", "экспорт карточек", FORMAT[kind] || kind);
     if (exporter.copy) await copyText(content);
     const hint = $("#export-hint");
     hint.innerHTML = `${T.export.hints[kind]}<br><span style="opacity:.75">${T.export.count(list.length)}</span>`;
@@ -958,6 +968,7 @@
   }
 
   function saveBackup() {
+    metrika.event("Читалка", "резервная копия карточек");
     const stamp = new Date().toISOString().slice(0, 10);
     download(`greek-cards-backup-${stamp}.json`, ReaderStore.deckBackup(cards));
     toast(T.export.backupSaved);
@@ -1103,18 +1114,21 @@
   margin.addEventListener("click", event => {
     const note = event.target.closest(".margin-note");
     if (!note) return;
+    metrika.event("Читалка", "нажали заметку на полях");
     event.stopPropagation();
     const element = book.querySelector(`.word[data-i="${note.dataset.i}"]`);
     if (element) showPopover(element);
   });
   marginToggle.addEventListener("click", () => {
     marginEnabled = !marginEnabled;
+    metrika.event("Читалка", "поля", marginEnabled ? "включили" : "выключили");
     try { store.margin.set(marginEnabled); } catch (error) { /* ок */ }
     renderMarginNotes();
   });
 
   deckButton.addEventListener("click", event => {
     event.stopPropagation();
+    metrika.event("Читалка", "открыли «Карточки»");
     openDeck();
   });
   $("#deck-close").addEventListener("click", closeDeck);
@@ -1149,6 +1163,7 @@
   const levelSelect = $("#my-level");
   if (levelSelect) levelSelect.addEventListener("change", () => {
     try { store.level.set(levelSelect.value); } catch (error) { /* не сохранится — не страшно */ }
+    metrika.event("Читалка", "мой уровень", levelSelect.value);
     refreshAll();
   });
   }
