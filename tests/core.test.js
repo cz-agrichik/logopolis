@@ -1537,6 +1537,32 @@ test('Римский Кипр, третья тройка: Mare Nostrum (кора
   assert.ok(G.hasWonder('sp_stoa'), 'Стоя — в улучшенном виде');
 });
 
+test('Римский Кипр, четвёртая пара: Домашняя церковь — «Всей семьёй» становится Агапой; Эдикт Каракаллы — офлайн 15 минут и 60%', () => {
+  const C = fresh(), G = romanCity(C), s = G.state, T = C.get('TECH_BY_ID'), R = C.get('RITUAL_BY_ID');
+  assert.deepEqual(['housechurch', 'caracalla'].map(id => T[id].logos), [200, 210]);
+  // Домашняя церковь: «Всей семьёй» уходит, Агапа — руки ×2 и всё +10% на 50 минут, 30 λ
+  assert.ok(!G.ritualStatus(R.settlers).hidden && G.ritualStatus(R.agape).hidden);
+  assert.ok(!G.research('housechurch'), 'нужна Римская архитектура');
+  s.techs.push('romanarch'); s.logos = 9000;
+  assert.ok(G.research('housechurch')); G.fx = G.effects();
+  assert.ok(G.ritualStatus(R.settlers).hidden, '«Всей семьёй» уступила место');
+  const st = G.ritualStatus(R.agape);
+  assert.ok(st.ok && st.logos === 30 && G.ritualDur(R.agape) === 50 * 60);
+  const food0 = G.effects().buff.food;
+  assert.equal(G.perform('agape').minutes, 50);
+  const fx = G.effects();
+  assert.equal(fx.workers, 1, 'руки вдвое');
+  assert.ok(Math.abs(fx.buff.food - food0 - 0.1) < 1e-9 && Math.abs(fx.buff.iron - 0.1) < 1e-9, 'всё производство +10%');
+  // Эдикт Каракаллы: в полную силу 15 минут, дальше — 60%
+  assert.deepEqual({ ...G.offlineRules() }, { full: 300, rate: 0.5 });
+  s.techs.push('marenostrum', 'romanstoa');
+  assert.ok(G.research('caracalla')); G.fx = G.effects();
+  assert.deepEqual({ ...G.offlineRules() }, { full: 900, rate: 0.6 });
+  s.buffs = {}; s.lastSave = C.clock.now - 1000e3;   // 1000 с: 900 в полную силу + 100 на 60%
+  const r = G.catchUp();
+  assert.ok(r.halved && r.fullMin === 15 && r.rate === 0.6);
+});
+
 test('Римская архитектура: жилища доживают; термы жгут дерево; римский дом — только стороной к термам, места и налоги, 1–5 уровни', () => {
   const C = fresh(), G = romanCity(C), s = G.state, B = C.get('BUILDINGS');
   const house = { id: 976, type: 'house', level: 15, x: 2, y: 4 }; s.buildings.push(house); G.tick(0.001);

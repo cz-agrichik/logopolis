@@ -163,10 +163,16 @@ Object.assign(Game, {
     return out;
   },
 
+  /** Правила отсутствия: { full } — сколько секунд в полную силу, { rate } — доля выпуска дальше. «Эдикт Каракаллы» — втрое дольше и 60%. */
+  offlineRules(fx = this.effects(false)) {
+    const o = fx.offline || {};
+    return { full: BALANCE.offlineFullSec * (o.fullMult || 1), rate: Math.max(BALANCE.offlineRate, o.rate || 0) };
+  },
+
   /**
    * Прогресс за время отсутствия (не дольше BALANCE.offlineMaxHours).
    * Время идёт по-настоящему: благословения и перерывы обрядов истекают, как при игроке.
-   * Выпуск и рост — первые BALANCE.offlineFullSec в полную силу, дальше вполовину; всё упирается в склады.
+   * Выпуск и рост — первые BALANCE.offlineFullSec в полную силу, дальше вполовину (offlineRules: с «Эдиктом Каракаллы» — 15 минут и 60%); всё упирается в склады.
    * Набег: если его срок наступил, пока игрока не было, он случается ровно один раз — в конце, по накопленному;
    * после возвращения отсчёт до следующего набега начинается заново. Корабль приходит, если вышел его срок, и ждёт игрока.
    */
@@ -175,12 +181,12 @@ Object.assign(Game, {
     const away = (Date.now() - (s.lastSave || Date.now())) / 1000;
     if (away < 20) return null;
     const real = Math.min(BALANCE.offlineMaxHours * 3600, away);
-    const before = { ...s.res }, popBefore = s.pop, buffsBefore = Object.keys(s.buffs);
+    const before = { ...s.res }, popBefore = s.pop, buffsBefore = Object.keys(s.buffs), rules = this.offlineRules();
     // такт — 5 секунд выпуска: в первые минуты это 5 секунд настоящего времени, потом 10
     for (let t = 0, dt; t < real; t += dt) {
-      dt = Math.min(t < BALANCE.offlineFullSec ? 5 : 10, real - t);
-      const fullPart = Math.max(0, Math.min(dt, BALANCE.offlineFullSec - t));   // сколько из этих секунд — в полную силу
-      const work = fullPart + (dt - fullPart) * 0.5;
+      dt = Math.min(t < rules.full ? 5 : 10, real - t);
+      const fullPart = Math.max(0, Math.min(dt, rules.full - t));   // сколько из этих секунд — в полную силу
+      const work = fullPart + (dt - fullPart) * rules.rate;
       this.tick(work);               // выпуск, рост, и часть времени благословений
       this.passTime(dt - work);      // остальное время благословений и перерывов
     }
@@ -196,7 +202,7 @@ Object.assign(Game, {
     const ship = this.shipTick(away) && !!s.ship;
     s.lastSave = Date.now();
     return {
-      seconds: away, gained, pop: s.pop - popBefore, halved: away > BALANCE.offlineFullSec,
+      seconds: away, gained, pop: s.pop - popBefore, halved: away > rules.full, fullMin: Math.round(rules.full / 60), rate: rules.rate,
       ended: buffsBefore.filter(id => !s.buffs[id]), raid, ship,
     };
   },

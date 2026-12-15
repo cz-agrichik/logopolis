@@ -42,7 +42,8 @@ const BALANCE = {
   storeGrowth: { from: 10, res: 1.2, wisdom: 1.5 },
   keepPct: 50,              // запас на складе, который гавань не трогает (KEEP_RES), % вместимости — по умолчанию; игрок задаёт сам (Game.setKeep)
   offlineMaxHours: 8,
-  offlineFullSec: 300,      // первые 5 минут отсутствия — полная скорость, дальше — половина
+  offlineFullSec: 300,      // первые 5 минут отсутствия — полная скорость, дальше — половина (offlineRate; «Эдикт Каракаллы» — 15 минут и 60%)
+  offlineRate: 0.5,
   maxBuffMinutes: 30, maxBuffs: 5,
   tutorialReward: 3,       // обучение «Первые шаги» (core/city/tutorial.js): λ за каждый шаг — символически, Логос дают карточки      // благословения продлеваются, но не дольше
   // беглые козы: следующая — через столько секунд (пока коза на карте, отсчёт стоит); ловить каждую — около +30% к выпуску,
@@ -429,6 +430,14 @@ const TECHS = [
   //   открывает термы и римский дом
   { id: 'romanarch', epoch: 4, logos: 190, cost: { brick: 12000, wood: 20000, iron: 2000, papyrus: 30 }, labor: { papyrus: 310, silver: 20000, iron: 9000, brick: 20000, wood: 20000, amphora: 10000 }, req: ['firedbrick'],
     retire: { sunset: ['house'] } },
+  // Четвёртая пара: 200 и 210 λ «с умом» (+ ≈155–165 тыс. ресурсами), «через силу» — ≈1.0 и ≈1.06 млн (по курсу балансера).
+  // housechurch — «Домашняя церковь» (ἡ κατ’ οἶκον ἐκκλησία: христиане собираются по домам, крестятся «всем домом»):
+  //   обряд «Всей семьёй» становится Агапой — руки ×2 и всё производство +10%
+  { id: 'housechurch', epoch: 4, logos: 200, cost: { amphora: 13000, food: 20000, brick: 6000, papyrus: 40 }, labor: { papyrus: 320, silver: 20000, iron: 9500, amphora: 20000, food: 20000, brick: 20000 }, req: ['christians', 'romanarch'] },
+  // caracalla — «Эдикт Каракаллы» (212 г., Constitutio Antoniniana: все свободные жители империи — римские граждане):
+  //   пока игрока нет, город работает в полную силу втрое дольше (15 минут, а не 5), а дальше — на 60%, а не вполовину
+  { id: 'caracalla', epoch: 4, logos: 210, cost: { papyrus: 60, silver: 2800, iron: 2000, wood: 15000 }, labor: { papyrus: 340, silver: 20000, iron: 10000, amphora: 20000, wood: 20000, brick: 20000 }, req: ['marenostrum', 'romanstoa'],
+    effect: { offline: { fullMult: 3, rate: 0.6 } } },
 ];
 const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
 
@@ -442,7 +451,7 @@ const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
 const RITUALS = [
   { id: 'elders', epoch: 0, logos: 9, perMinute: true, instant: 'elders', cooldown: 120 },
   // fixedPrice — цена в λ не растёт с эпохами; durPerEpoch — с каждой эпохой обряд длится дольше (30, 35, 40, 45 минут)
-  { id: 'settlers', epoch: 0, logos: 15, buff: { workers: 1 }, dur: 1800, fixedPrice: true, durPerEpoch: 300 },
+  { id: 'settlers', epoch: 0, logos: 15, buff: { workers: 1 }, dur: 1800, fixedPrice: true, durPerEpoch: 300, untilTech: 'housechurch' },
   // «Обряд урожая» (зерно ×2) появляется после «Виноградарства», когда загоны уходят, а с ними и «Благословение полей и стад»
   { id: 'harvest', epoch: 0, logos: 12, logosAt: { 2: 12, 3: 12 }, cost: { food: 20 }, tech: 'viticulture', untilTech: 'symposion', buff: { mult: { food: 1 } }, dur: 600 },
   // Царства-города (≈3.9 λ за минуту, 1 λ ≈ 1650 зерна): цены прежние — по курсу они худо-бедно годятся (труда и рудокопы чуть дороже, урожай — заметно).
@@ -483,8 +492,12 @@ const RITUALS = [
   // ship — после обряда в гавань сразу приходит корабль; перерыв — минута, чтобы корабли не шли один за другим.
   { id: 'mercuralia', epoch: 4, logos: 40, cost: { amphora: 200 }, tech: 'pax', buff: { bmult: { port: 2, workshop: 2 } }, dur: 900, cooldown: 60, ship: true },
   // Золотые часы Гробницы Лазаря: Литургия — слабый и частый (+50%, раз в 8 часов), Лазарева суббота — сильный и редкий (+100%, раз в 160 часов —
-  //   почти неделя). Подношения общины: хлеб и вино, к празднику — ещё и пальмовые ветви. Агапа («вечеря любви») — бережём для будущего улучшения.
+  //   почти неделя). Подношения общины: хлеб и вино, к празднику — ещё и пальмовые ветви.
   { id: 'liturgy', epoch: 4, logos: 0, cost: { food: 2000, amphora: 200 }, req: 'sp_lazarus', buff: { logos: 0.5 }, dur: 720, cooldown: 8 * 3600, realTime: true },
   { id: 'lazarus', epoch: 4, logos: 0, cost: { food: 6000, wood: 2000, amphora: 600 }, req: 'sp_lazarus', buff: { logos: 1 }, dur: 720, cooldown: 160 * 3600, realTime: true },
+  // Агапа («вечеря любви», общая трапеза ранних христиан) — после «Домашней церкви» вместо «Всей семьёй»: руки ×2, как прежде, и всё
+  //   производство +10% на те же 50 минут. Цена — «Всей семьёй» (15 λ) и +10% на 50 минут: 5 минут выпуска × 3.2 λ ≈ 16 λ → 30 λ;
+  //   подношения общины — хлеб и вино.
+  { id: 'agape', epoch: 4, logos: 30, cost: { food: 1500, amphora: 150 }, tech: 'housechurch', buff: { workers: 1, all: 0.1 }, dur: 3000, durPerEpoch: 300 },
 ];
 const RITUAL_BY_ID = Object.fromEntries(RITUALS.map(r => [r.id, r]));

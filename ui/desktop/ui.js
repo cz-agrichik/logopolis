@@ -773,14 +773,14 @@ const UI = {
           <a href="#" data-pedia="a:epochs">Как устроены перемены</a></p>
           <div class="up-cost"><span class="dim">Перестроить в «${esc(Msg.formName(rb.into, Game.state.epoch))}» ${b.level}-го уровня</span> <span class="chips">${this.costHtml(rb.cost, 0)}</span></div>
           ${rb.reason ? `<div class="item-lock">${esc(Msg.reason(rb.reason))}</div>` : ''}
-          <p class="small sell-tip">💰 Проще всего — продать: вернётся весь λ уровней и половина ресурсов.</p>
-          <div class="mb-actions"><button class="btn sell-loud" data-action="sell">💰 Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button>
-          <button class="btn gold" data-action="rebuild" ${rb.ok ? '' : 'disabled'}>Перестроить</button></div>${this.sellWarnHtml(sl)}</div>`;
+          <p class="small fate-tip">🔄 Его судьба — перестройка: уровень сохранится.</p>
+          <div class="mb-actions"><button class="btn gold rebuild-loud" data-action="rebuild" ${rb.ok ? '' : 'disabled'}>🔄 Перестроить</button>
+          <button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
       } else if (Game.sunsetType(b.type)) {   // доживает: работает, но не улучшается — можно продать
-        h += `<div class="upgrade obsolete"><div class="up-head"><b>⏳ Доживает</b></div>
+        h += `<div class="upgrade obsolete sunset"><div class="up-head"><b>⏳ Доживает</b></div>
           <p class="small">После знания «${esc(this.retiringTechName(b.type))}» здание ещё работает${Game.scaleOf(b.type) < 1 ? ', но слабее' : ''}; новых таких не строят, а это не улучшается. Его можно продать.${b.type === 'house' ? ' Новое жильё — римские дома у терм.' : ''}
           <a href="#" data-pedia="a:epochs">Как устроены перемены</a></p>
-          <p class="small sell-tip">💰 Его судьба — продажа: вернётся весь λ уровней и половина ресурсов.</p>
+          <p class="small fate-tip">💰 Его судьба — продажа: вернётся весь λ уровней и половина ресурсов.</p>
           <div class="mb-actions"><button class="btn sell-loud" data-action="sell">💰 Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
       }
       h += `<div class="sect">Сейчас</div><div class="chips">${this.outputHtml(b)}</div>`;
@@ -848,7 +848,7 @@ const UI = {
     const dur = mins >= 60 ? `${Math.floor(mins / 60)} ч ${mins % 60} мин` : `${Math.max(1, mins)} мин`;
     const list = Object.entries(a.gained).map(([k, v]) => `<span class="chip good"><i>${Art.res(k)}</i>+${fmt(v)}</span>`).join(' ');
     this.showModal(`<div class="epoch-modal"><h2>С возвращением!</h2>
-      <p>Вас не было ${dur}. Поселение продолжало работать${a.halved ? ': первые 5 минут — в полную силу, потом — вполовину' : ''}.</p>
+      <p>Вас не было ${dur}. Поселение продолжало работать${a.halved ? `: первые ${a.fullMin || 5} минут — в полную силу, потом — ${!a.rate || a.rate === .5 ? 'вполовину' : `на ${Math.round(a.rate * 100)}%`}` : ''}.</p>
       ${list ? `<div class="chips away">${list}</div>` : '<p class="dim">Ничего не прибавилось: склады полны или производить пока нечему.</p>'}
       ${a.pop > 0 ? `<p>👥 Пришло жителей: ${a.pop}</p>` : ''}
       ${Game.state.ship ? `<p>${Cat.ship.icon} У причала ждёт ${a.ship ? 'пришедший без вас ' : ''}купеческий корабль — нажмите на него на карте.</p>` : ''}

@@ -1541,6 +1541,23 @@ const Art = (() => {
       <path d="M29 12.2 L35 12.2 L34 22.2 L30 22.2Z" fill="${CALC}" ${st(1.2)}/>
       <path d="M12 40 L22 40 M42 40 L52 40 M12 46 L22 46 M42 46 L52 46" stroke="${BRKD}" stroke-width="1"/>
       <path d="M26 56 L26 44 L30 44 L30 52 L40 52 L40 56Z" fill="${IRNL}" ${st(1.2)}/>`,
+    // Домашняя церковь: римский дом с черепичной кровлей, в открытой двери — тёплый свет, над дверью — рыбка (ихтис), знак первых христиан
+    t_housechurch: tdisc + `<path d="M12 30 L32 16 L52 30Z" fill="${TER}" ${st(1.8)}/>
+      <path d="M16 30 L48 30 L48 52 L16 52Z" fill="${STU}" ${st(1.8)}/>
+      <path d="M17 33.5 L47 33.5" stroke="${STUD}" stroke-width="1.4"/>
+      <path d="M26 52 L26 41 Q26 36 32 36 Q38 36 38 41 L38 52Z" fill="#ffd98a" ${st(1.5)}/>
+      <path d="M29.5 52 L29.5 44 M34.5 52 L34.5 44" stroke="#f0b54a" stroke-width="1.2"/>
+      <path d="M19 38 L23 38 L23 43 L19 43Z M41 38 L45 38 L45 43 L41 43Z" fill="${C.dark}" ${st(1)}/>
+      <path d="M26.5 26.4 Q31 22.6 36 26.4 Q31 30.2 26.5 26.4Z M36 26.4 L39.4 23.8 M36 26.4 L39.4 29" fill="none" stroke="${O}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 52 L52 52" stroke="${O}" stroke-width="2" stroke-linecap="round"/>`,
+    // Эдикт Каракаллы: бронзовая доска закона с заклёпками и строками, лавровая ветвь и печать с орлом-галочкой
+    t_caracalla: tdisc + `<path d="M15 17 L49 17 L49 47 L15 47Z" fill="${C.bronze}" ${st(1.9)}/>
+      <path d="M18 20 L46 20 L46 44 L18 44Z" fill="none" stroke="${C.bronzeD}" stroke-width="1.1"/>
+      ${[[18.6, 20.6], [45.4, 20.6], [18.6, 43.4], [45.4, 43.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="${C.bronzeD}"/>`).join('')}
+      ${[25, 29.5, 34, 38.5].map((y, i) => `<path d="M22 ${y} L${i === 3 ? 34 : 42} ${y}" stroke="${C.bronzeD}" stroke-width="1.7" stroke-linecap="round"/>`).join('')}
+      <path d="M10 53 Q24 46 34 50" fill="none" stroke="${C.greenD}" stroke-width="1.6" stroke-linecap="round"/>
+      ${[[14, 51.4, -30], [19, 49.2, -20], [24, 48, -8], [29, 48.4, 6]].map(([x, y, a]) => `<ellipse cx="${x}" cy="${y - 2}" rx="1.6" ry="3.4" transform="rotate(${a} ${x} ${y})" fill="${C.green}" ${st(.8)}/><ellipse cx="${x + 1}" cy="${y + 2.6}" rx="1.6" ry="3.2" transform="rotate(${a + 100} ${x} ${y})" fill="${C.green}" ${st(.8)}/>`).join('')}
+      <circle cx="45" cy="49" r="6.4" fill="${TER}" ${st(1.6)}/><circle cx="45" cy="49" r="3.6" fill="none" stroke="#f3d6c4" stroke-width="1.2" stroke-dasharray="1.6 1.1"/><circle cx="45" cy="49" r="1.2" fill="#f3d6c4"/>`,
     // Стадион Куриона (знание пока спрятано — ждёт бонуса и названия): беговая дорожка с одним скруглённым концом, ряды скамей и оливковая ветвь — масло атлетов и наград
     t_kourion: tdisc + `<path d="M9 22 L36 22 A12 12 0 0 1 36 46 L9 46Z" fill="${CALC}" ${st(1.6)}/>
       <path d="M9 25 L36 25 A9 9 0 0 1 36 43 L9 43" fill="none" stroke="${CALCD}" stroke-width="1"/>
@@ -1632,6 +1649,13 @@ const Art = (() => {
       <path d="M19 48 L19 33 Q19 21 32 21 Q45 21 45 33 L45 48Z" fill="${CALC}" ${st(1.6)}/>
       <path d="M25 48 L25 35 Q25 28 32 28 Q39 28 39 35 L39 48Z" fill="#ffe69a" ${st(1.3)}/>
       <path d="M14 48 L50 48" stroke="${CALCD}" stroke-width="1.6" stroke-linecap="round"/>` + palmBranch(17, 55, 1.05) + palmBranch(47, 55, 1.05, true),
+    // Агапа: «вечеря любви» — круглый хлеб с крестом надрезов, чаша вина и блюдо с двумя рыбками
+    r_agape: rdisc + `<path d="M11 40 Q11 24 24 24 Q37 24 37 40Z" fill="${C.wheat}" ${st(1.7)}/>
+      <path d="M24 26.4 L24 38.6 M16.4 32.6 L31.6 32.6" stroke="${C.wheatD}" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M40 21 L54 21 Q53.4 30 47 31.6 Q40.6 30 40 21Z" fill="${C.wheat}" ${st(1.5)}/><path d="M41.2 23.2 L52.8 23.2" stroke="${WINE}" stroke-width="2.6"/>
+      <path d="M47 31.6 L47 37 M43 38.6 L51 38.6" stroke="${C.wheatD}" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="32" cy="49.6" rx="19" ry="4.6" fill="${CALC}" ${st(1.5)}/>
+      ${[[22, 48.4], [40, 48.4]].map(([x, y], i) => `<path d="M${x - 7} ${y} Q${x - 1} ${y - 4.6} ${x + 5} ${y} Q${x - 1} ${y + 4.6} ${x - 7} ${y}Z" fill="${SLV}" ${st(1.2)}/><path d="M${x + 5} ${y} L${x + 9} ${y - 3} L${x + 9} ${y + 3}Z" fill="${SLV}" ${st(1.1)}/><circle cx="${x - 4}" cy="${y - .6}" r=".9" fill="${O}"/>`).join('')}`,
   };
 
   const ALL = Object.assign({}, B, S, T, M);

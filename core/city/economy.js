@@ -64,6 +64,7 @@ Object.assign(Game, {
       if (e.publicani) fx.publicani = fx.publicani ? Math.min(fx.publicani, e.publicani) : e.publicani;   // «Эдикт Цицерона»: откупщики берут твёрдую сумму
       // чудеса, которые продлевают обряды (Стоя Зенона — золотые часы, Театр Нового Пафоса — праздники): секунды сверх dur, складываются
       if (e.riteDur) { const d = fx.riteDur = fx.riteDur || {}; for (const [id, sec] of Object.entries(e.riteDur)) d[id] = (d[id] || 0) + sec; }
+      if (e.offline) fx.offline = { fullMult: Math.max((fx.offline || {}).fullMult || 1, e.offline.fullMult || 1), rate: Math.max((fx.offline || {}).rate || 0, e.offline.rate || 0) };   // «Эдикт Каракаллы»
       if (e.mistakeLogos) fx.mistakeLogos = Math.max(fx.mistakeLogos || 0, e.mistakeLogos);   // «Учение Зенона»: λ за задание с ошибкой   // «Поддержка Александра»: дани больше нет
     };
     const applyBuff = e => {
