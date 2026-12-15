@@ -5,8 +5,8 @@
 //  только стали прозрачными: под ними — одна картинка-подложка (фон #map).
 //  Карта острова не меняется (MAP_ROWS), поэтому подложка строится один раз: SVG с фильтрами → холст → картинка-фон (apply).
 //  Рощи и бугры на пустых клетках леса и холмов — в самих клетках (Land.deco), чтобы уходить, когда там встаёт здание.
-//  Бухты: под гаванью и приморским чудом (BUILDINGS[тип].coast) в клетку заходит вода — низ клетки и рукав к морю, с тем же
-//  прибоем и пляжем, что у всего острова; своя вода рисунка (class="aq" в assets/art.js) на карте прячется.
+//  Бухты: под гаванью и приморским чудом (BUILDINGS[тип].coast) берег заходит в клетку — низ клетки и рукав к морю вырезаны
+//  из суши, пляжа и прибоя (маски), вода — та же отмель, что вокруг острова; своя вода рисунка (class="aq" в assets/art.js) на карте прячется.
 //  Построили или продали гавань — подложка пересобирается (сигнатура бухт), старая картинка висит, пока не готова новая.
 //  Случайность — своя, по координатам клетки: картинка одна и та же при каждой загрузке.
 // ============================================================
@@ -21,19 +21,25 @@ const Land = {
   },
   tileRng(t, salt = 0) { return this.rng(Math.imul(t.x + 1, 73856093) ^ Math.imul(t.y + 1, 19349663) ^ salt); },
 
-  /** Бухты города: [{ x, y, n, e, s, w }] — клетки гаваней и приморских чудес и с каких сторон у них море. */
+  /** Бухты города: [{ x, y, side, cw, ce }] — клетки гаваней и приморских чудес; side — куда открыта бухта: одна сторона с морем
+   *  (юг, восток, запад, север — по порядку: вода рисунка внизу клетки). Две стороны сразу отрезали бы угол пляжа островком.
+   *  cw / ce — слева / справа тоже бухта: вода идёт до края клетки, без перемычки из песка. */
   coves() {
     const sea = (x, y) => { const t = Game.tile(x, y); return !!t && t.t === 'sea'; };
-    return Game.state.buildings.filter(b => BUILDINGS[b.type] && BUILDINGS[b.type].coast)
-      .map(b => ({ x: b.x, y: b.y, n: sea(b.x, b.y - 1), e: sea(b.x + 1, b.y), s: sea(b.x, b.y + 1), w: sea(b.x - 1, b.y) }));
+    const list = Game.state.buildings.filter(b => BUILDINGS[b.type] && BUILDINGS[b.type].coast);
+    const at = new Set(list.map(b => b.x + ',' + b.y));
+    return list.map(b => ({ x: b.x, y: b.y,
+      side: sea(b.x, b.y + 1) ? 's' : sea(b.x + 1, b.y) ? 'e' : sea(b.x - 1, b.y) ? 'w' : sea(b.x, b.y - 1) ? 'n' : '',
+      cw: at.has((b.x - 1) + ',' + b.y), ce: at.has((b.x + 1) + ',' + b.y) }));
   },
-  /** Вода бухты — прямоугольниками в клетках (до размытия): нижние ~4/10 клетки и рукав к морю — за край клетки, чтобы слиться с отмелью. */
+  /** Вода бухты — прямоугольниками в клетках (до размытия): низ клетки (под кораблём рисунка) и рукав к морю за край клетки. */
   coveWater(c, grow) {
-    const r = [[.08, .56, .84, .5]];   // низ клетки (рисунок гавани ждёт воду внизу) — чуть за нижний край
-    if (c.w) r.push([-.35, .3, .8, .8]);
-    if (c.e) r.push([.55, .3, .8, .8]);
-    if (c.s) r.push([.15, .6, .7, .75]);
-    if (c.n) r.push([.2, -.35, .6, .75], [.42, .2, .16, .5]);   // море сверху: рукав вдоль края клетки к нижней бухте
+    const x0 = c.cw ? -.08 : .08, x1 = c.ce ? 1.08 : .92;
+    const r = [[x0, .46, x1 - x0, .6]];
+    if (c.side === 's') r.push([c.cw ? -.08 : .14, .6, (c.ce ? 1.08 : .86) - (c.cw ? -.08 : .14), .8]);
+    if (c.side === 'e') r.push([.55, .3, .85, .8]);
+    if (c.side === 'w') r.push([-.4, .3, .85, .8]);
+    if (c.side === 'n') r.push([.2, -.4, .6, .8], [.4, .2, .2, .5]);   // море сверху: рукав вдоль края клетки к бухте внизу
     return r.map(([x, y, w, h]) => [c.x + x - grow, c.y + y - grow, w + 2 * grow, h + 2 * grow]);
   },
   /** Подложка: море, отмель, прибой, пляж, земля по типам клеток, зерно. tiles — Game.map, coves — бухты (Land.coves).
@@ -41,9 +47,13 @@ const Land = {
   svg(tiles, W, H, coves = []) {
     const S = this.S;
     const rects = (pred, grow, fill) => tiles.filter(pred).map(t => `<rect x="${t.x * S - grow}" y="${t.y * S - grow}" width="${S + 2 * grow}" height="${S + 2 * grow}" fill="${fill}"/>`).join('');
-    // бухты — поверх суши: пляж, прибой и вода тем же шумом, что берег острова (размытие меньше: бухта маленькая)
+    // бухты вырезаются из слоёв острова (маской): из суши — шире всех, из пляжа — уже, из прибоя — по самой воде. Так берег
+    // просто заходит в клетку — с тем же пляжем и прибоем, а вода бухты — та же отмель, что у всего острова, без своей каймы в море.
     const cove = (grow, fill) => coves.map(c => this.coveWater(c, grow).map(([x, y, w, h]) =>
       `<rect x="${(x * S).toFixed(1)}" y="${(y * S).toFixed(1)}" width="${(w * S).toFixed(1)}" height="${(h * S).toFixed(1)}" fill="${fill}"/>`).join('')).join('');
+    const cut = (id, grow) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W * S}" height="${H * S}">
+        <rect width="100%" height="100%" fill="#fff"/><g filter="url(#gooCove)">${cove(grow, '#000')}</g></mask>`;
+    const cutBy = (id, body) => coves.length ? `<g mask="url(#${id})">${body}</g>` : body;
     const land = t => t.t !== 'sea';
     // «капля»: размытые квадраты клеток сливаются в один остров с круглыми краями (порог по прозрачности),
     // а шум сдвигает край — берег неровный. Шум один на все слои (seed), поэтому отмель, прибой и пляж идут вдоль одного берега.
@@ -60,20 +70,19 @@ const Land = {
       <radialGradient id="deep" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#2f80ad"/><stop offset="1" stop-color="#1d557c"/></radialGradient>
       <radialGradient id="vign" cx="45%" cy="40%" r="80%"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#0b2230" stop-opacity=".28"/></radialGradient>
       <mask id="landMask"><g filter="url(#goo)">${rects(land, 6, '#fff')}</g></mask>
+      ${coves.length ? cut('cutSurf', 0) + cut('cutBeach', .05) + cut('cutLand', .1) : ''}
     </defs>
     <rect width="100%" height="100%" fill="url(#deep)"/>
     <g filter="url(#gooSoft)" opacity=".85">${rects(land, 40, '#4fb0c6')}</g>
     <g filter="url(#goo)" opacity=".9">${rects(land, 22, '#7fd0d8')}</g>
-    <g filter="url(#goo)">${rects(land, 13, '#f4efe0')}</g>
-    <g filter="url(#goo)">${rects(land, 9, '#ead6a0')}</g>
-    <g mask="url(#landMask)">
+    ${cutBy('cutSurf', `<g filter="url(#goo)">${rects(land, 13, '#f4efe0')}</g>`)}
+    ${cutBy('cutBeach', `<g filter="url(#goo)">${rects(land, 9, '#ead6a0')}</g>`)}
+    ${cutBy('cutLand', `<g mask="url(#landMask)">
       <rect width="100%" height="100%" fill="#d9c487"/>
       <g filter="url(#goo)">${rects(t => t.t === 'forest', 4, '#93a457')}</g>
       <g filter="url(#goo)">${rects(t => t.t === 'hill', 2, '#bb915b')}</g>
       <rect width="100%" height="100%" fill="#fff" filter="url(#grain)" opacity=".5"/>
-    </g>
-    ${coves.length ? `<g filter="url(#gooCove)">${cove(.1, '#ead6a0')}</g><g filter="url(#gooCove)">${cove(.05, '#f4efe0')}</g>
-    <g filter="url(#gooCove)">${cove(0, '#7fd0d8')}</g><g filter="url(#gooCove)" opacity=".55">${cove(-.08, '#4fb0c6')}</g>` : ''}
+    </g>`)}
     <rect width="100%" height="100%" fill="url(#vign)"/>
   </svg>`;
   },

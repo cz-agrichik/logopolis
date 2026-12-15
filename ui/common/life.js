@@ -40,14 +40,15 @@ const Life = {
     }
     return h;
   },
-  /** Две чайки: летят через остров, потом долго «за краем» — карта не мельтешит. */
+  /** Две чайки: летят над морем — верхним и нижним рядом карты (там только вода), потом долго «за краем» — карта не мельтешит. */
   gulls() {
     const bird = `<svg class="gull" viewBox="0 0 24 10"><path class="wing" d="M1 7 Q6 1 12 6 Q18 1 23 7" fill="none" stroke="#2b2a26" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    return [[16, 46, -6], [62, 58, -31]].map(([top, dur, delay]) => `<div class="flight" style="top:${top}%;animation-duration:${dur}s;animation-delay:${delay}s"><div class="bob">${bird}</div></div>`).join('');
+    return [[.5, 46, -6], [10.7, 58, -31]].map(([y, dur, delay]) => `<div class="flight" style="top:${(y / MAP_H * 100).toFixed(2)}%;animation-duration:${dur}s;animation-delay:${delay}s"><div class="bob">${bird}</div></div>`).join('');
   },
-  /** Лодки — с «Мореходства»: по нижнему ряду моря слева направо; после «Кораблей в Пирей» — ещё одна по верхнему, справа налево. */
+  /** Лодки — с «Мореплавания»: по нижнему ряду моря слева направо; после «Кораблей в Пирей» — ещё одна по верхнему, справа налево.
+   *  Ряды подальше от берега: нижний — ниже пляжа клеток 9-го ряда. */
   boats(n) {
-    const lanes = [[10.05, 84, -20, false], [.3, 97, -64, true]];
+    const lanes = [[10.38, 84, -20, false], [.15, 97, -64, true]];
     return lanes.slice(0, n).map(([y, dur, delay, back]) => `<div class="flight boat${back ? ' back' : ''}" style="top:${(y / MAP_H * 100).toFixed(2)}%;animation-duration:${dur}s;animation-delay:${delay}s"><div class="bob">${Art.svg('ship')}</div></div>`).join('');
   },
   /** Дым: кузницы, литейни, рудники, мастерские, термы — с трубы, пока здание работает (не простаивает и не устарело). Не больше 10. */

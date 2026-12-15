@@ -87,7 +87,7 @@ main { flex: 1; display: flex; gap: 16px; padding: 18px 16px 12px; min-height: 0
 
 /* ---------- карта ---------- */
 #map {
-  display: grid; gap: 0;
+  display: grid; gap: 0; position: relative;   /* слой жизни (.life) — по карте, а не по всей колонке с полосой над ней */
   width: min(100%, calc((100vh - 150px) * 18 / 11));
   border-radius: 14px; overflow: hidden;
   box-shadow: var(--shadow), inset 0 0 0 3px rgba(0,0,0,.08);
