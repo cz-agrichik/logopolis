@@ -19,7 +19,8 @@ Object.assign(Game, {
    *  выбрать и сколько стоят 10 листов монетами (чудеса с effect.ships: срок и цена — свои, сделки и грузы — сверх базовых). */
   shipRules() {
     const S = BALANCE.ships, w = (this.fx || this.effects()).ships || {};
-    return { every: Math.max(60, Math.min(S.every, w.every || Infinity) - (w.faster || 0)), deals: S.deals + (w.deals || 0), choice: Math.min(S.packs.length, 1 + (w.choice || 0)),
+    const ports = w.perPort ? Math.min(w.perPortMax, w.perPort * this.state.buildings.filter(b => b.type === 'port').length) : 0;   // «Mare Nostrum»
+    return { every: Math.max(60, Math.min(S.every, w.every || Infinity) - (w.faster || 0) - ports), deals: S.deals + (w.deals || 0), choice: Math.min(S.packs.length, 1 + (w.choice || 0)),
       buy: w.buy ? { silver: Math.min(S.buy.silver, w.buy) } : S.buy };
   },
   /** Все грузы стоянки: [{ pack, want }] — первый и те, что на выбор. Ресурс, ушедший, пока корабль стоял (камень → кирпич), — преемником. */

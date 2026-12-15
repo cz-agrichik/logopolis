@@ -3,7 +3,7 @@
 //  Перемены эпохи: уходящие ресурсы и устаревшие здания.
 //  Знание с retire: { res: { старый: { into, rate, prodToo } }, buildings: { старое: новое | { местность: новое } } }
 //  — запасы старого ресурса переходят в новый, цены со старым ресурсом пересчитываются в новый,
-//  здания, которые делали старый ресурс, устаревают: их можно перестроить (уровень сохраняется) или продать.
+//  здания, которые делали старый ресурс, устаревают: их можно перестроить (уровень сохраняется) или продать (sellInfo — как любое здание).
 // ============================================================
 
 Object.assign(Game, {
@@ -78,14 +78,28 @@ Object.assign(Game, {
     this.save();
     return true;
   },
-  /** Продать устаревшее здание: вернуть весь λ его уровней за Логос и половину цены постройки. */
+  /** Что вернёт продажа здания: весь λ его уровней за Логос и половина (BALANCE.sellBack) всех ресурсов — постройки
+   *  и улучшений. Цены — нынешние, без наценки за количество; ушедшие ресурсы — преемниками (камень → кирпич).
+   *  Продаётся любое обычное здание; чудо не продают — его убирают на склад. */
   sellInfo(b) {
-    if (!this.successorOf(b.type, this.tile(b.x, b.y)) && !this.sunsetType(b.type)) return null;
+    const B = BUILDINGS[b.type];
+    if (!B || B.special) return null;
+    const spent = Object.assign({}, this.liveCost(this.baseCost(b.type)));
     let logos = 0;
-    for (let L = 2; L <= b.level; L++) logos += this.upgradeLogos(b.type, L);
-    const cost = {};
-    for (const [k, v] of Object.entries(this.liveCost(this.baseCost(b.type)))) cost[k] = Math.floor(v / 2);
-    return { logos, res: cost };
+    for (let L = 2; L <= b.level; L++) {
+      const u = this.upgradeCost(b.type, L);
+      logos += u.logos;
+      for (const [k, v] of Object.entries(u.cost)) spent[k] = (spent[k] || 0) + v;
+    }
+    const res = {}, over = {}, cap = this.storageCap();
+    for (const [k, v] of Object.entries(spent)) {
+      const h = Math.floor(v * BALANCE.sellBack);
+      if (h <= 0) continue;
+      res[k] = h;
+      const lost = Math.floor((this.state.res[k] || 0) + h - cap);   // сверх склада — пропадёт
+      if (lost > 0) over[k] = Math.min(h, lost);
+    }
+    return { logos, res, over, orphans: this.orphansOf(b) };   // orphans — сколько римских домов останутся без терм
   },
   sell(b) {
     const r = this.sellInfo(b);

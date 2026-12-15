@@ -204,8 +204,11 @@ const Art = (() => {
       <path d="M-5 -10 Q0 -12 5 -10" fill="none" stroke="#e8c67a" stroke-width="1"/></g>`;
 
   // вода гавани: волна во всю ширину рисунка и до самого низа, без обводки по краям — на карте сливается с морем
-  const harbor = y => `<path d="M0 ${y} Q16 ${y - 4} 32 ${y} Q48 ${y + 4} 64 ${y} L64 64 L0 64Z" fill="${C.water}"/>
-      <path d="M0 ${y} Q16 ${y - 4} 32 ${y} Q48 ${y + 4} 64 ${y}" fill="none" stroke="${C.waterD}" stroke-width="1.6"/>`;
+  // вода гаваней и приморских чудес — бирюзовая отмель с круглыми краями: на карте под ней тот же берег, что у острова (ui/common/land.js)
+  const SH = '#5fb4cc', SHD = '#3a8fae';
+  const basin = (y, bottom = 61) => `M3 ${y} Q16 ${y - 4} 32 ${y} Q48 ${y + 4} 61 ${y} Q64 ${(y + bottom) / 2} 60 ${bottom} Q32 ${bottom + 3} 4 ${bottom} Q0 ${(y + bottom) / 2} 3 ${y}Z`;
+  const harbor = y => `<path d="${basin(y)}" fill="${SH}"/>
+      <path d="M3 ${y} Q16 ${y - 4} 32 ${y} Q48 ${y + 4} 61 ${y}" fill="none" stroke="#e8f6f8" stroke-width="1.8" stroke-linecap="round"/>`;
 
   // ---------- здания: облик меняется с эпохой и на 4-м уровне — и заметно ----------
   const B = {
@@ -963,6 +966,62 @@ const Art = (() => {
       <path d="M52 30 Q52 22 58 22 Q64 22 64 30 L62 34 L60 30 L56 30 L54 34Z" fill="${C.bronze}" ${st(1.2)}/><path d="M58 22 Q57 16 61 14" fill="none" stroke="${WINE}" stroke-width="2"/>`,
   });
 
+  // ---------- Римский Кипр: термы и римский дом («Римская архитектура») ----------
+  // Кирпич и бетон: стены — кирпичная кладка (opus testaceum), своды и купола, черепица — римская, ровная. Знаки эпохи — мозаики,
+  // кипарисы во дворах, пар над термами.
+  const BRK = '#c46a3e', BRKD = '#8f4524', BRKL = '#e3a27a';
+  const brickWall = (x, y, w, h) => {
+    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${BRK}" ${st(1.6)}/>`;
+    for (let yy = y + 3.2, r = 0; yy < y + h - .5; yy += 3.2, r++) {
+      s += `<path d="M${x + .8} ${yy} L${x + w - .8} ${yy}" stroke="${BRKD}" stroke-width=".7"/>`;
+      for (let xx = x + (r % 2 ? 3 : 6); xx < x + w - 1; xx += 6) s += `<path d="M${xx} ${yy - 3.2} L${xx} ${yy}" stroke="${BRKD}" stroke-width=".6"/>`;
+    }
+    return s;
+  };
+  const archWin = (x, y, w, h, fill = C.dark) => `<path d="M${x} ${y + h} L${x} ${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} L${x + w} ${y + h}Z" fill="${fill}" ${st(1.1)}/>`;
+  const steam = (x, y, s = 1) => `<path d="M${x} ${y} q${-3 * s} ${-4 * s} 0 ${-7 * s} q${3 * s} ${-3 * s} 0 ${-7 * s}" fill="none" stroke="#fff" stroke-width="${1.8 * s}" stroke-linecap="round" opacity=".85"/>`;
+  const cypress = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-1" y="-2" width="2" height="4" fill="${C.woodD}"/>
+      <path d="M0 -24 Q5 -14 3.6 -2 Q0 0 -3.6 -2 Q-5 -14 0 -24Z" fill="${C.greenD}" ${st(1.2)}/><path d="M0 -20 Q2 -12 1 -4" stroke="${C.green}" stroke-width="1" fill="none"/></g>`;
+  // мозаика: квадратная рамка с «плетёнкой» и розеткой в середине (как пороги домов Нового Пафоса)
+  const mosaic = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#efe2c4" ${st(1.1)}/>
+      <rect x="${x + 1.6}" y="${y + 1.6}" width="${w - 3.2}" height="${h - 3.2}" fill="none" stroke="${WINE}" stroke-width="1.2" stroke-dasharray="2 1.2"/>
+      <circle cx="${x + w / 2}" cy="${y + h / 2}" r="${Math.min(w, h) / 2 - 3}" fill="${C.water}" stroke="${O}" stroke-width=".8"/>
+      <path d="M${x + w / 2} ${y + h / 2 - (Math.min(w, h) / 2 - 3)} L${x + w / 2} ${y + h / 2 + (Math.min(w, h) / 2 - 3)} M${x + w / 2 - (Math.min(w, h) / 2 - 3)} ${y + h / 2} L${x + w / 2 + (Math.min(w, h) / 2 - 3)} ${y + h / 2}" stroke="${C.wheat}" stroke-width="1"/>`;
+  Object.assign(B, {
+    // Термы: кирпичный корпус с куполом над горячим залом (световое окно-окулус, пар), арочные окна, сбоку — топка гипокауста с огнём и дымом
+    thermae0: shadow(31) + brickWall(4, 30, 56, 24) + `
+      <path d="M14 30 A18 17 0 0 1 50 30Z" fill="${STUD}" ${st(1.7)}/><path d="M19 30 A13 12 0 0 1 45 30" fill="none" stroke="${STU}" stroke-width="1.4"/>
+      <rect x="28.6" y="11.4" width="6.8" height="3.4" rx="1" fill="${CALC}" ${st(1)}/>` + steam(29, 11, .8) + steam(35, 10, .7) + `
+      <rect x="2" y="27.6" width="60" height="3.4" fill="${STU}" ${st(1.3)}/>` +
+      archWin(9, 35, 7, 11) + archWin(19, 35, 7, 11) + archWin(38, 35, 7, 11) + archWin(48, 35, 7, 11) + `
+      <path d="M27 54 L27 41 A5 5 0 0 1 37 41 L37 54Z" fill="${C.dark}" ${st(1.3)}/><path d="M27 44 L37 44" stroke="${C.water}" stroke-width="2"/>
+      <path d="M54 54 L54 48 A4 4 0 0 1 62 48 L62 54Z" fill="${C.dark}" ${st(1.2)}/>` + flame(58, 53, .55) + `
+      <rect x="57" y="18" width="4" height="12" fill="${BRK}" ${st(1.1)}/>` + smoke(59, 17),
+    // Римский дом (1–2): одноэтажный дом под ровной римской черепицей, вход-коридор (фауцес) с порогом-мозаикой, кипарис у стены
+    domus0: shadow(28) + tiles(6, 52, 30, 10, 7) + stucco(8, 30, 42, 24, OCH) + `
+      <path d="M8 34 L50 34" stroke="${STUD}" stroke-width="1"/>
+      <rect x="24" y="38" width="10" height="16" fill="${C.dark}" ${st(1.3)}/><rect x="22.6" y="36" width="12.8" height="2.4" fill="${CALC}" ${st(1)}/>
+      <rect x="13" y="38" width="5" height="5" fill="${C.dark}" ${st(1.1)}/><rect x="40" y="38" width="5" height="5" fill="${C.dark}" ${st(1.1)}/>
+      <rect x="22" y="54" width="14" height="3" fill="#efe2c4" ${st(.9)}/><path d="M23.4 55.5 L34.6 55.5" stroke="${WINE}" stroke-width="1" stroke-dasharray="1.6 1"/>` + cypress(57, 54, 1),
+    // Римский дом (3–4): атрий — два крыла под черепицей, над серединой проём крыши (комплювий), ионические колонны у входа, кипарисы
+    domus1: shadow(31) + tiles(2, 26, 28, 9, 5) + tiles(38, 62, 28, 9, 5) + `
+      <rect x="22" y="22" width="20" height="6" fill="${STUD}" ${st(1.3)}/><rect x="27" y="23.4" width="10" height="3.2" fill="${C.water}" ${st(.9)}/>` +
+      stucco(4, 28, 56, 26) + `
+      <rect x="26.5" y="36" width="11" height="18" fill="${C.dark}" ${st(1.3)}/><path d="M26.5 36 Q32 42 37.5 36Z" fill="${WINE}" ${st(.9)}/>
+      <rect x="9" y="35" width="5" height="6" fill="${C.dark}" ${st(1.1)}/><rect x="50" y="35" width="5" height="6" fill="${C.dark}" ${st(1.1)}/>` +
+      ionic(23, 33.4, 20.6, .9) + ionic(41, 33.4, 20.6, .9) + `
+      <rect x="24" y="54" width="16" height="3" fill="#efe2c4" ${st(.9)}/><path d="M25.4 55.5 L38.6 55.5" stroke="${WINE}" stroke-width="1" stroke-dasharray="1.6 1"/>` +
+      cypress(6, 30, .7) + cypress(58, 30, .7),
+    // Дом с мозаиками (5): вилла с перистилем — колоннада вокруг сада под черепицей, перед ней мозаичный пол с розеткой, кипарис
+    domus2: shadow(31) + tiles(2, 62, 20, 8, 5) + `
+      <rect x="4" y="20" width="56" height="4.4" fill="${STU}" ${st(1.3)}/><path d="M6 22.2 L58 22.2" stroke="${WINE}" stroke-width="1.6" stroke-dasharray="3 1.5"/>
+      <rect x="6" y="24.4" width="52" height="20" fill="#5e7a3a" ${st(1.3)}/>
+      <path d="M10 44 Q14 34 18 44 M44 44 Q48 32 52 44" fill="${C.green}" ${st(1)}/>
+      <ellipse cx="32" cy="41" rx="8" ry="2.6" fill="${C.water}" ${st(1)}/><path d="M32 39 L32 33" stroke="${C.sky}" stroke-width="1.4"/>` + steam(32, 33, .35) +
+      [8, 17, 26, 38, 47, 56].map(x => ionic(x, 25.4, 19, .85)).join('') + `
+      <rect x="4" y="44.4" width="56" height="3" fill="${CALC}" ${st(1.1)}/>` + mosaic(14, 47.4, 36, 9) + cypress(60, 58, .75),
+  });
+
   // ---------- спецстроения ----------
   // корабль у причала: круглый корпус, как у корабля из Кирении, парус с пурпурной полосой, амфоры в трюме (карта и чудо)
   const merchantShip = `<path d="M6 38 Q32 54 58 38 Q56 36 52 36 L12 36 Q8 36 6 38Z" fill="${C.wood}" ${st(1.8)}/>
@@ -977,7 +1036,7 @@ const Art = (() => {
       <path d="M52 38 L57 52" stroke="${C.woodD}" stroke-width="2.6" stroke-linecap="round"/>`;
   const S = {
     // Гавань Нового Пафоса: каменный мол с маяком, стоа под черепицей на берегу, купеческий корабль в гавани
-    sp_neapaphos: `<path d="M2 36 Q18 32 34 38 Q48 42 62 38 L62 62 L2 62Z" fill="${C.water}" ${st(1.4)}/>
+    sp_neapaphos: `<path d="M3 36 Q18 32 34 38 Q48 42 61 38 Q64 50 60 61 Q32 64 4 61 Q0 48 3 36Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
       <path d="M30 50 q4 -2 8 0 M44 56 q4 -2 8 0 M6 58 q4 -2 8 0" stroke="${C.sky}" stroke-width="1.6" fill="none"/>
       <path d="M2 20 L36 20 L38 34 Q20 30 2 34Z" fill="${CALC}" ${st(1.3)}/>` + tiles(2, 36, 12, 6, 3) + `
       <rect x="3" y="12" width="32" height="3" fill="${STU}" ${st(1)}/>` + doric(7, 15, 14, .7) + doric(15, 15, 14, .7) + doric(23, 15, 14, .7) + doric(31, 15, 14, .7) + `
@@ -997,7 +1056,7 @@ const Art = (() => {
       <rect x="9" y="42" width="5" height="11" fill="${C.dark}" ${st(1.1)}/><rect x="38" y="42" width="5" height="6" fill="${C.dark}" ${st(1.1)}/>` +
       pithos(53, 50, .42) + pithos(58, 52, .36),
     // Корабельные сараи Китиона: ряд длинных сараев под двускатными крышами, каменные пандусы к воде, триера на пандусе
-    sp_kition: `<path d="M2 46 Q32 42 62 46 L62 62 L2 62Z" fill="${C.water}" ${st(1.4)}/>
+    sp_kition: `<path d="M3 46 Q32 42 61 46 Q64 54 60 61 Q32 64 4 61 Q0 54 3 46Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
       <path d="M8 56 q4 -2 8 0 M40 58 q4 -2 8 0" stroke="${C.sky}" stroke-width="1.6" fill="none"/>
       ${[4, 24, 44].map(x => `<path d="M${x} 22 L${x + 8} 14 L${x + 16} 22 L${x + 16} 40 L${x} 40Z" fill="${CALC}" ${st(1.4)}/>
         <path d="M${x + 3} 40 L${x + 3} 26 L${x + 13} 26 L${x + 13} 40" fill="${C.dark}" opacity=".7"/>
@@ -1010,6 +1069,18 @@ const Art = (() => {
       ${[[11, OCH], [19, WINE], [27, C.water], [35, OCH], [43, WINE], [51, C.green]].map(([x, c]) => `<rect x="${x}" y="31" width="6" height="11" fill="${c}" opacity=".7"/>`).join('')}` +
       [9, 17, 25, 33, 41, 49, 55].map(x => doric(x, 27, 20, .95)).join('') +
       `<rect x="5" y="22" width="54" height="5" fill="${STU}" ${st(1.3)}/><path d="M6 24.5 L58 24.5" stroke="${WINE}" stroke-width="1.6"/>` + tiles(3, 61, 22, 8, 4),
+    // Статуя Зенона: бронзовый философ в гиматии на постаменте перед колоннадой Стои (Катон её не продал)
+    sp_zenostatue: shadow(30) + `<rect x="4" y="50" width="56" height="4" fill="${CALC}" ${st(1.3)}/>
+      <rect x="7" y="30" width="50" height="20" fill="${STUD}" ${st(1.2)}/>
+      ${[[11, OCH], [19, WINE], [41, C.water], [49, OCH]].map(([x, c]) => `<rect x="${x}" y="34" width="6" height="11" fill="${c}" opacity=".7"/>`).join('')}` +
+      [9, 17, 25, 39, 47, 55].map(x => doric(x, 30, 20, .95)).join('') +
+      `<rect x="5" y="25" width="54" height="5" fill="${STU}" ${st(1.3)}/><path d="M6 27.5 L58 27.5" stroke="${WINE}" stroke-width="1.6"/>` + tiles(3, 61, 25, 7, 4) + `
+      <rect x="24" y="40" width="16" height="12" fill="${STU}" ${st(1.4)}/><rect x="22.6" y="38" width="18.8" height="2.6" fill="${CALC}" ${st(1.1)}/>
+      <rect x="22.6" y="51" width="18.8" height="2.6" fill="${CALC}" ${st(1.1)}/><path d="M27 45.6 L37 45.6" stroke="${C.stoneD}" stroke-width="1.2"/>
+      <path d="M27.4 38 L28.4 24 Q32 21 35.6 24 L36.6 38Z" fill="${C.bronze}" ${st(1.4)}/>
+      <path d="M28.6 26 Q33 30 35.4 25 M29.4 32 L35.2 28.6" fill="none" stroke="${C.bronzeD}" stroke-width="1.1"/>
+      <path d="M35.6 25 Q39 27 38.4 31.6" fill="none" stroke="${C.bronzeD}" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="32" cy="18.6" r="3.6" fill="${C.bronze}" ${st(1.3)}/><path d="M29.2 20 Q32 25 34.8 20" fill="${C.bronzeD}" ${st(.9)}/>`,
     // Театр Нового Пафоса: полукруг рядов на склоне холма, орхестра и сцена со входами
     sp_theatre: shadow(30) + `<path d="M2 52 Q3 16 32 12 Q61 16 62 52Z" fill="${C.furrow}" ${st(1.5)}/>
       <path d="M6 46 A26 28 0 0 1 58 46 L46 46 A14 15 0 0 0 18 46Z" fill="${CALC}" ${st(1.4)}/>
@@ -1082,7 +1153,7 @@ const Art = (() => {
       <circle cx="16" cy="38" r="3" fill="${C.wheat}" ${st(1.2)}/><circle cx="48" cy="38" r="3" fill="${C.wheat}" ${st(1.2)}/>` +
       flame(10, 52, .5) + flame(54, 52, .5),
     sp_halasultan: `
-      <path d="M2 34 Q32 26 62 34 L62 58 L2 58Z" fill="${C.water}" ${st(1.4)}/>
+      <path d="M3 34 Q32 26 61 34 Q64 46 60 57 Q32 61 4 57 Q0 46 3 34Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
       <path d="M2 34 L2 26 Q16 22 26 26 L22 34Z" fill="${C.mud}" ${st(1.4)}/>
       <ellipse cx="44" cy="22" rx="16" ry="5" fill="#e9e3d6" ${st(1.3)}/>
       <path d="M10 48 Q24 58 40 48Z" fill="${C.woodD}" ${st()}/>
@@ -1447,6 +1518,28 @@ const Art = (() => {
     // Первые христиане: рыба — тайный знак ранних христиан (ἰχθύς) — и свиток посланий
     t_christians: tdisc + `<path d="M43 27 L54 19 L54 35Z" fill="${C.sky}" ${st(1.6)}/><path d="M11 27 Q27 11 46 27 Q27 43 11 27Z" fill="${C.sky}" ${st(1.8)}/>
       <path d="M30 18.6 Q34 27 30 35.4" fill="none" stroke="${C.water}" stroke-width="1.2"/><circle cx="18.6" cy="25.4" r="1.6" fill="${O}"/>` + scroll(32, 46, .95),
+    // Mare Nostrum: римский хлебный корабль с лебединой шеей на корме идёт по «нашему морю», в трюме — мешки зерна; чайки
+    t_marenostrum: tdisc + `<path d="M11 39 Q30 50 51 39 Q49 37 46 37 L14 37 Q12 37 11 39Z" fill="${C.wood}" ${st(1.7)}/>
+      <path d="M51 39 Q56 34 54 27 Q52 24 49.6 26 Q51.6 27.4 50.6 30" fill="none" stroke="${C.woodD}" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M11 39 Q8 35 10 31" fill="none" stroke="${C.woodD}" stroke-width="2.2" stroke-linecap="round"/>
+      ${[17, 23, 37].map(x => `<path d="M${x - 2.6} 37 Q${x} 31.4 ${x + 2.6} 37Z" fill="${C.wheat}" ${st(.9)}/>`).join('')}
+      <path d="M30 37 L30 12" stroke="${C.dark}" stroke-width="2"/><path d="M19 14 L41 14 L39.6 32 L20.4 32Z" fill="#efe6d2" ${st(1.4)}/>
+      <path d="M20 23 L40 23" stroke="${WINE}" stroke-width="2.2"/><path d="M16 12.4 L44 12.4" stroke="${C.woodD}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M8 49 q5.5 -3 11 0 t11 0 t11 0 t11 0" fill="none" stroke="${C.water}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M14 54.4 q4.5 -2.4 9 0 t9 0 t9 0 t9 0" fill="none" stroke="${C.water}" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
+      <path d="M45 15 q2.4 -2.4 4.8 0 q2.4 -2.4 4.8 0 M47 21.4 q1.6 -1.6 3.2 0 q1.6 -1.6 3.2 0" fill="none" stroke="${O}" stroke-width="1.2" stroke-linecap="round"/>`,
+    // Римская Стоя: раскрытый свиток «Размышлений» и глиняный светильник — Марк Аврелий писал по ночам, в походе; лавровая ветвь
+    t_romanstoa: tdisc + scroll(27, 33, 1.55) + `
+      <path d="M38 47 Q38 40 46 40 Q54 40 54 45 L58 43 Q60 47 55 49 Q50 52 42 51 Q38 50 38 47Z" fill="${TER}" ${st(1.5)}/>
+      <ellipse cx="46" cy="42" rx="3" ry="1.2" fill="${TERD}"/><circle cx="44" cy="45.4" r="1.4" fill="${TERD}"/>` + flame(57.4, 43.4, .5) + `
+      <path d="M12 52 Q22 46 30 50" fill="none" stroke="${C.greenD}" stroke-width="1.5"/>
+      ${[[15, 50, -30], [20, 48, -15], [25, 48, 5]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="3" ry="1.2" transform="rotate(${r} ${x} ${y})" fill="#9aa866" stroke="#3c4a2a" stroke-width=".7"/>`).join('')}`,
+    // Римская архитектура: кирпичная арка с замковым камнем — римский свод — и наугольник строителя
+    t_romanarch: tdisc + `<path d="M12 52 L12 32 A20 20 0 0 1 52 32 L52 52 L42 52 L42 32 A10 10 0 0 0 22 32 L22 52Z" fill="${BRK}" ${st(1.8)}/>
+      ${[-80, -60, -40, -20, 0, 20, 40, 60, 80].map(a => { const r = a * Math.PI / 180; return `<path d="M${(32 + Math.sin(r) * 10).toFixed(1)} ${(32 - Math.cos(r) * 10).toFixed(1)} L${(32 + Math.sin(r) * 20).toFixed(1)} ${(32 - Math.cos(r) * 20).toFixed(1)}" stroke="${BRKD}" stroke-width="1.2"/>`; }).join('')}
+      <path d="M29 12.2 L35 12.2 L34 22.2 L30 22.2Z" fill="${CALC}" ${st(1.2)}/>
+      <path d="M12 40 L22 40 M42 40 L52 40 M12 46 L22 46 M42 46 L52 46" stroke="${BRKD}" stroke-width="1"/>
+      <path d="M26 56 L26 44 L30 44 L30 52 L40 52 L40 56Z" fill="${IRNL}" ${st(1.2)}/>`,
     // Стадион Куриона (знание пока спрятано — ждёт бонуса и названия): беговая дорожка с одним скруглённым концом, ряды скамей и оливковая ветвь — масло атлетов и наград
     t_kourion: tdisc + `<path d="M9 22 L36 22 A12 12 0 0 1 36 46 L9 46Z" fill="${CALC}" ${st(1.6)}/>
       <path d="M9 25 L36 25 A9 9 0 0 1 36 43 L9 43" fill="none" stroke="${CALCD}" stroke-width="1"/>

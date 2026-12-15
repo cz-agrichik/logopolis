@@ -232,7 +232,7 @@ test('железный век: «Железо» — бронза пропада�
   assert.ok(G.rebuild(foundry));
   assert.equal(foundry.type, 'forge'); assert.equal(foundry.level, 9);
   assert.ok(G.prodOf(foundry).iron > 0 && G.prodOf(foundry).wood < 0);
-  // продать: весь λ уровней (3 + 5-й) и половина цены постройки
+  // продать: весь λ уровней за Логос (3-й) и половина ресурсов
   const logos0 = s.logos, sell = G.sellInfo(other);
   assert.equal(sell.logos, G.upgradeLogos('foundry', 3));
   assert.ok(G.sell(other));
@@ -742,7 +742,7 @@ test('колоды v4: большую колоду A1 поделили надв�
   // в v14 — слова наших рассказов библиотеки (tools/words/additions_v14.py): A1 3, A2 42, B1 32; ещё 10 правок — подсказки и перевод
   // в v15 — новая редакция «Ποιον να διαλέξω;» (additions_v15.py): A2 8, B1 9; 4 подсказки
   const lvl = l => s.decks.filter(d => D.levelOf(d) === l).reduce((t, d) => t + d.cards.length, 0);
-  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1200, 939]);
+  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1326, 1010]);
   assert.ok(s.decks.filter(d => D.levelOf(d)).every(d => d.cards.length >= 15 && d.cards.length <= 70));
 });
 
@@ -813,7 +813,7 @@ test('колоды v7: +100 слов B1 и четыре тематические
   assert.equal(D.ensureBuiltins(s), NEWD.length, 'добавились все новые колоды B1');
   const deck = id => s.decks.find(d => d.id === id);
   assert.ok(NEWD.every(id => deck(id).active && D.levelOf(deck(id)) === 'B1'), 'B1 включён — новые колоды B1 тоже');
-  assert.deepEqual(NEWD.map(id => deck(id).cards.length), [23, 18, 20, 16]);   // в v8, v9, v11, v13 и v14 — ещё слова из библиотеки и учебника
+  assert.deepEqual(NEWD.map(id => deck(id).cards.length), [30, 19, 26, 19]);   // в v8, v9, v11, v13, v14 и v16 — ещё слова из библиотеки и учебника
   assert.ok(deck('b1-verbs').cards.some(c => c.front === 'αναλύω') && [deck('b1-conn'), deck('b1-conn2')].some(d => d.cards.some(c => c.front === 'σύμφωνα με')));
 });
 
@@ -1001,7 +1001,8 @@ test('справочные расчёты (facts): где добыть, на ч�
   assert.equal(G.levelTable('scribe').kind, 'logos');
   // устаревание
   assert.deepEqual([...G.obsoleteAfter('goatpen').into].sort(), ['olivegrove', 'vineyard']);
-  assert.equal(G.obsoleteAfter('house'), null);
+  assert.equal(G.obsoleteAfter('field'), null);
+  assert.equal(JSON.stringify(G.obsoleteAfter('house')), JSON.stringify({ tech: 'romanarch', into: [], sunset: true }), 'жилища доживают после «Римской архитектуры»');
   assert.deepEqual([...G.techLinks('iron').opens].sort(), ['forge', 'sp_salamis']);
   assert.ok(G.logosPrices('techs').includes(165) && ['sp_salamis', 'sp_aphrodite', 'sp_apollo'].every(w => G.advanceWonders().includes(w)));
 });
@@ -1078,16 +1079,33 @@ test('эллинский Кипр: 13-й и 14-й — после «Своей м
   assert.deepEqual([13, 14, 15].map(L => Math.round(G.storeMult(L) / G.storeMult(L - 1) * 100) / 100), [1.2, 1.2, 1.5]);
 });
 
-test('устаревшее и доживающее здание продают, а не сносят', () => {
-  const C = fresh(), G = hellenic(C), s = G.state;
-  const field = s.buildings.find(b => !C.get('BUILDINGS')[b.type].special && !G.sellInfo(b));
-  assert.ok(field && !G.sellInfo(field));
+test('продажа: любое обычное здание — весь λ уровней и половина ресурсов постройки и улучшений; чудо не продают', () => {
+  const C = fresh(), G = hellenic(C), s = G.state, B = C.get('BUILDINGS');
+  assert.equal(typeof G.demolish, 'undefined', 'сноса даром больше нет');
+  const wonder = s.buildings.find(b => B[b.type].special);
+  if (wonder) assert.equal(G.sellInfo(wonder), null, 'чудо убирают на склад, а не продают');
+  const field = { id: 981, type: 'field', level: 6, x: 2, y: 2 }; s.buildings.push(field);
+  // ожидание: постройка (без наценки за количество) + улучшения 2..6 по нынешним ценам, пополам; λ — 3-й и 5-й целиком
+  const spent = { ...G.liveCost(G.baseCost('field')) };
+  let logos = 0;
+  for (let L = 2; L <= 6; L++) { const u = G.upgradeCost('field', L); logos += u.logos; for (const [k, v] of Object.entries(u.cost)) spent[k] = (spent[k] || 0) + v; }
+  const sl = G.sellInfo(field);
+  assert.equal(sl.logos, logos); assert.equal(logos, G.upgradeLogos('field', 3) + G.upgradeLogos('field', 5));
+  for (const [k, v] of Object.entries(spent)) assert.equal(sl.res[k], Math.floor(v / 2), k);
+  for (const k of Object.keys(s.res)) s.res[k] = 0;
+  const logos0 = s.logos;
+  assert.ok(G.sell(field)); assert.ok(!s.buildings.includes(field));
+  assert.equal(s.logos, logos0 + logos);
+  for (const [k, v] of Object.entries(sl.res)) assert.equal(s.res[k], v, 'вернулось ' + k);
+  // сверх склада — пропадает (и окно об этом предупреждает)
+  const f2 = { id: 982, type: 'field', level: 9, x: 3, y: 2 }; s.buildings.push(f2);
+  const cap = G.storageCap(); for (const k of Object.keys(s.res)) s.res[k] = cap;
+  const s2 = G.sellInfo(f2);
+  assert.deepEqual({ ...s2.over }, { ...s2.res }, 'склад полон — пропадёт всё');
+  // доживающее — так же
   const mine = { id: 980, type: 'mine', level: 3, x: 1, y: 1 }; s.buildings.push(mine);
   s.techs.push('coinage', 'coppercoin'); G.tick(0.001);
-  assert.ok(G.sellInfo(mine), 'рудник доживает — его можно продать');
-  assert.equal(G.demolish(mine), false, 'снести даром нельзя'); assert.ok(s.buildings.includes(mine));
-  assert.ok(G.sell(mine)); assert.ok(!s.buildings.includes(mine));
-  assert.ok(G.demolish(field), 'обычное здание сносится');
+  assert.ok(G.sellInfo(mine) && G.sell(mine)); assert.ok(!s.buildings.includes(mine));
 });
 
 test('эллинский Кипр, первая треть: четыре знания; «через силу» — закупка монетами (медь и железо у монет, амфоры у кораблей, папирус у алфавита)', () => {
@@ -1356,7 +1374,7 @@ test('Римский Кипр: первые знания, Меркуралии �
   const C = fresh(), G = hellenic(C), s = G.state, T = C.get('TECH_BY_ID'), R = C.get('RITUAL_BY_ID'), B = C.get('BUILDINGS');
   s.techs = C.get('TECHS').filter(t => t.epoch < 4).map(t => t.id); s.epoch = 4; s.logos = 9000; G.tick(0.001);
   const ids = ['cicero', 'apollonius', 'pax', 'genetrix', 'firedbrick', 'christians'];
-  assert.deepEqual([...C.get('TECHS').filter(t => t.epoch === 4).map(t => t.id)], ids);
+  assert.deepEqual([...C.get('TECHS').filter(t => t.epoch === 4).map(t => t.id)].slice(0, 6), ids);
   assert.deepEqual(ids.map(id => T[id].logos), [110, 120, 130, 140, 150, 160]);
   assert.ok(!G.techStatus(T.cicero).locked, 'Эдикт Цицерона открыт сразу');
   for (const id of ids.slice(1)) assert.ok(G.techStatus(T[id]).locked, id);
@@ -1478,6 +1496,104 @@ test('Римский Кипр: «Первые христиане» — Гроб�
   assert.ok(G.goldenRites().some(x => x.id === 'liturgy') && G.goldenRites().some(x => x.id === 'lazarus'));
   // со Стоей Зенона — 15 минут, как и остальные золотые часы
   assert.equal(B.sp_stoa.effect.riteDur.liturgy, 180); assert.equal(B.sp_stoa.effect.riteDur.lazarus, 180);
+});
+
+/** Римский Кипр с первыми шестью знаниями (после «Обожжённого кирпича»: камень уже кирпич), большой склад, много ресурсов. */
+function romanCity(C) {
+  const G = hellenic(C), s = G.state;
+  s.techs = C.get('TECHS').filter(t => t.epoch < 4).map(t => t.id).concat('cicero', 'apollonius', 'pax', 'genetrix', 'firedbrick', 'christians');
+  s.epoch = 4; s.logos = 9000; s.pop = 400;
+  s.buildings.push({ id: 973, type: 'storehouse', level: 18, x: 8, y: 7 }, { id: 974, type: 'storehouse', level: 18, x: 9, y: 7 });
+  G.tick(0.001);
+  for (const k of Object.keys(s.res)) s.res[k] = 30000;
+  s.res.stone = 0;
+  return G;
+}
+
+test('Римский Кипр, третья тройка: Mare Nostrum (корабли чаще за каждую гавань), Римская Стоя (2 λ за ошибку) и Статуя Зенона (16 минут)', () => {
+  const C = fresh(), G = romanCity(C), s = G.state, T = C.get('TECH_BY_ID'), B = C.get('BUILDINGS');
+  assert.deepEqual(['marenostrum', 'romanstoa', 'romanarch'].map(id => T[id].logos), [170, 180, 190]);
+  assert.deepEqual(['marenostrum', 'romanstoa', 'romanarch'].map(id => T[id].epoch), [4, 4, 4]);
+  // Mare Nostrum: −10 с за каждую гавань, всего не больше минуты
+  const every0 = G.shipRules().every;
+  for (let i = 0; i < 8; i++) s.buildings.push({ id: 990 + i, type: 'port', level: 5, x: 20 + i, y: 0 });
+  G.fx = G.effects(); assert.equal(G.shipRules().every, every0, 'без знания гавани не ускоряют');
+  assert.ok(G.research('marenostrum')); G.fx = G.effects();
+  assert.equal(G.shipRules().every, Math.max(60, every0 - 60), '8 гаваней — но не больше минуты');
+  s.buildings = s.buildings.filter(b => b.type !== 'port' || b.id < 993); G.fx = G.effects();
+  assert.equal(G.shipRules().every, Math.max(60, every0 - 30), '3 гавани — на 30 секунд чаще');
+  // Римская Стоя: 2 λ за задание с ошибкой; Статуя Зенона — улучшение Стои на месте, золотые часы 18 минут
+  assert.equal(G.mistakeLogos(), 1);
+  assert.ok(G.buildStatus('sp_zenostatue').locked);
+  assert.ok(G.research('romanstoa')); G.fx = G.effects();
+  assert.equal(G.mistakeLogos(), 2);
+  assert.ok(G.buildStatus('sp_zenostatue').locked, 'без Стои Зенона улучшать нечего');
+  const stoa = { id: 975, type: 'sp_stoa', level: 1, x: 10, y: 4 }; s.buildings.push(stoa); G.fx = G.effects();
+  assert.equal(G.fx.riteDur.liturgy, 180);
+  for (const k of Object.keys(s.res)) s.res[k] = 30000;
+  assert.ok(G.upgradeWonder('sp_zenostatue')); assert.equal(stoa.type, 'sp_zenostatue');
+  assert.equal(G.fx.riteDur.liturgy, 240, 'золотые часы — 12 + 4 = 16 минут (со Стоей — 15)');
+  assert.ok(Object.keys(B.sp_stoa.effect.riteDur).every(id => B.sp_zenostatue.effect.riteDur[id] === 240));
+  assert.ok(G.hasWonder('sp_stoa'), 'Стоя — в улучшенном виде');
+});
+
+test('Римская архитектура: жилища доживают; термы жгут дерево; римский дом — только стороной к термам, места и налоги, 1–5 уровни', () => {
+  const C = fresh(), G = romanCity(C), s = G.state, B = C.get('BUILDINGS');
+  const house = { id: 976, type: 'house', level: 15, x: 2, y: 4 }; s.buildings.push(house); G.tick(0.001);
+  const cap0 = G.houseCapOf(house);
+  assert.ok(G.buildStatus('thermae').locked && G.buildStatus('domus').locked);
+  assert.ok(G.research('romanarch'));
+  for (const k of Object.keys(s.res)) s.res[k] = 30000; s.res.stone = 0;
+  // жилища доживают: работают, но не строятся и не улучшаются; продаются
+  assert.ok(G.buildStatus('house').hidden); assert.equal(G.upgradeInfo(house), null);
+  assert.equal(G.houseCapOf(house), cap0, 'места те же');
+  assert.ok(G.sellInfo(house).logos > 0);
+  // римский дом — сначала термы
+  assert.equal(G.buildStatus('domus').reason.code, 'needBuilding');
+  const plain = G.map.filter(t => t.t === 'plain' && !G.buildingAt(t.x, t.y));
+  const spot = plain.find(t => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]].every(([dx, dy]) => { const n = G.tile(t.x + dx, t.y + dy); return n && n.t === 'plain' && !G.buildingAt(n.x, n.y); }));
+  assert.ok(spot, 'есть место под термы с соседями');
+  const side = G.tile(spot.x + 1, spot.y), corner = G.tile(spot.x + 1, spot.y + 1);
+  assert.ok(!G.canPlaceOn('domus', side), 'без терм рядом — нельзя');
+  assert.ok(G.build('thermae', spot.x, spot.y));
+  const th = G.buildingAt(spot.x, spot.y);
+  assert.ok(G.canPlaceOn('domus', side), 'стороной к термам — можно'); assert.ok(!G.canPlaceOn('domus', corner), 'углом — нельзя');
+  assert.ok(G.build('domus', side.x, side.y));
+  const d = G.buildingAt(side.x, side.y);
+  G.tick(0.1);
+  const fx = G.effects();
+  assert.equal(G.houseCapOf(d), Math.round(B.domus.cap) + fx.houseCap, 'места — как у жилища, со знаниями');
+  // 5-й уровень по местам — как 1.25 жилища 15-го (клетка терм — на четыре дома)
+  const h15 = G.houseCapOf({ type: 'house', level: 15 }), d5 = G.houseCapOf({ type: 'domus', level: 5 });
+  assert.ok(Math.abs(d5 / (h15 * 1.25) - 1) < .02, `дом 5-го ${d5}, жилище 15-го ${h15}`);
+  assert.ok(G.prodOf(d).silver > 0 && G.workersOf(d) === 0, 'налоги — без работников');
+  assert.equal(G.workersOf(th), 2);
+  // в такте: термы едят дерево, дом платит налоги
+  const P = G.production(fx, 9999, 1);
+  assert.ok(Math.abs(P.rates.silver - G.production(fx, 9999, 1).rates.silver) < 1e-9);
+  let log = []; G.production(fx, 9999, 1, false, log);
+  assert.ok(log.some(x => x.b === th && x.fuel && x.k === 'wood' && Math.abs(x.v + 2) < 1e-9), 'топка: −2 дерева в секунду');
+  assert.ok(log.some(x => x.b === d && x.k === 'silver' && x.v > 0), 'налоги идут');
+  // нет дерева — термы холодные: налогов нет, места остаются
+  s.res.wood = 0; log = []; G.production(fx, 9999, 1, true, log);
+  assert.ok(th.cold && d.cold); assert.ok(!log.some(x => x.b === d && x.k === 'silver'));
+  assert.ok(G.houseCapOf(d) > 0);
+  s.res.wood = 30000; G.tick(0.1); assert.ok(!th.cold && !d.cold);
+  // уровни: 2-й и 4-й — свои цены (без дерева), 3-й и 5-й — λ вдвое (6 и 24), выше 5-го — нет
+  assert.equal(G.upgradeLogos('domus', 3), 6); assert.equal(G.upgradeLogos('domus', 5), 24);
+  assert.deepEqual({ ...G.upgradeCost('domus', 2).cost }, { ...B.domus.levelCost[2] });
+  assert.ok(!('wood' in G.upgradeCost('domus', 4).cost) && !('wood' in G.buildCost('domus')));
+  for (let L = 2; L <= 5; L++) { for (const k of Object.keys(s.res)) s.res[k] = 30000; assert.ok(G.upgrade(d), 'до ' + L); }
+  assert.equal(d.level, 5); assert.equal(G.upgradeInfo(d).reason.code, 'buildingMax');
+  assert.equal(G.upgradeInfo(th).reason.code, 'buildingMax', 'термы не улучшаются');
+  // наценка за количество — своя: 1.05
+  assert.equal(G.buildCost('domus').brick, Math.ceil(B.domus.cost.brick * 1.05));
+  // продать термы — дом без них не работает
+  assert.equal(G.sellInfo(th).orphans, 1);
+  assert.ok(G.sell(th)); G.tick(0.1);
+  assert.ok(!G.served(d)); assert.equal(G.houseCapOf(d), 0); assert.equal(JSON.stringify(G.prodOf(d)), '{}');
+  // продажа дома: λ 3-го и 5-го уровней целиком
+  assert.equal(G.sellInfo(d).logos, 30);
 });
 
 test('обряды: «Всей семьёй» не дорожает с эпохами и длится 30/35/40/45 минут; «Сбор припасов» — 3/4/5/6 минут выпуска', () => {

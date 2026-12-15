@@ -64,6 +64,7 @@ const Msg = {
       case 'overStorage': return `Цена ${r.res.map(k => Lex.res[k].icon).join('')} больше вместимости складов (${r.cap}) — постройте или улучшите склад`;
       case 'lack': return `Не хватает: ${r.items.map(([k, d]) => `${Lex.res[k].icon} ${d}`).concat(r.logos ? [`λ ${r.logos}`] : []).join(', ')}`;
       case 'levelCap': return r.next != null ? `Предел ${r.max}-го уровня в этой эпохе. В эпоху «${Lex.epochs[r.next].name}» — до ${r.nextMax}-го.` : `Максимальный уровень — ${r.max}.`;
+      case 'buildingMax': return r.max === 1 ? 'Это здание не улучшается.' : `Это здание растёт только до ${r.max}-го уровня.`;
       case 'needFirst': return 'Сначала: ' + r.techs.map(id => `«${Lex.tech[id].name}»`).join(', ');
       case 'needBuilding': return `Нужно: ${Lex.bld[r.type].name}`;
       case 'cooldown': return `Можно снова через ${fmtWait(r.sec)}`;

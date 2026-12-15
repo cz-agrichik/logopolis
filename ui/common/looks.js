@@ -9,7 +9,7 @@ const Looks = {
   ART: {
     house: 'house', field: 'field', goatpen: 'goatpen', lumber: 'lumber', quarry: 'quarry',
     workshop: 'workshop', storehouse: 'store', mine: 'mine', port: 'port', foundry: 'foundry', scribe: 'scribe',
-    vineyard: 'vineyard', olivegrove: 'olivegrove', forge: 'forge',
+    vineyard: 'vineyard', olivegrove: 'olivegrove', forge: 'forge', thermae: 'thermae', domus: 'domus',
   },
 
   /** Стадия облика для цвета значка уровня: 3, 5, 7, 9. */
@@ -28,6 +28,7 @@ const Looks = {
    * Пара «нарядный + базовый рядом» — только на 5-м и 9-м уровнях (в своей эпохе); на 12-м и 15-м — один рисунок.
    * В Римском Кипре 18-й (пока только у складов, после «Обожжённого кирпича») — эллинская пара: рисунок 15-го впереди, 12-го позади.
    * Нет рисунков следующей эпохи (козий загон уходит с «Виноградарством») — остаётся лучший прошлый облик.
+   * Здания Римского Кипра (термы, римский дом) — свои рисунки на 1-м, 3-м и 5-м уровнях.
    */
   looks(type, epoch = Game.state.epoch) {
     const B = BUILDINGS[type], p = this.ART[type], k = i => p + i, has = i => Art.has(k(i));
@@ -45,6 +46,8 @@ const Looks = {
       if (epoch >= 3 && has(5)) return out.concat(L(9, [3], 2), L(12, [5], 3), L(15, [6], 3), ...rome(5, 6));
       return out.concat(epoch >= 2 && has(3) ? [L(9, [3], 2), L(12, [4], 2)] : [L(9, [2, 1], 1)]);
     }
+    // здание Римского Кипра (термы, римский дом): свой облик на 1-м, 3-м и 5-м уровнях — сколько рисунков есть
+    if (B.epoch === 4) return [L(1, [0], 4), ...(has(1) ? [L(3, [1], 4)] : []), ...(has(2) ? [L(5, [2], 4)] : [])];
     if (epoch >= 3 && has(3)) return [L(1, [0], 2), L(5, [1], 2), L(9, [2], 2), L(12, [3], 3), L(15, [4], 3), ...rome(3, 4)];
     return [L(1, [0], 2), L(5, [1], 2), L(9, [2], 2)];
   },

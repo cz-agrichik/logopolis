@@ -166,6 +166,7 @@ const Game = {
     let m = 1;
     for (let e = this.state.epoch; e >= 0; e--) if (EPOCHS[e].maxLevel) { m = EPOCHS[e].maxLevel; break; }
     for (const [t, L] of Object.entries((type && BUILDINGS[type] && BUILDINGS[type].maxLevelTech) || {})) if (L > m && this.hasTech(t)) m = L;
+    if (type && BUILDINGS[type] && BUILDINGS[type].maxLevel) m = Math.min(m, BUILDINGS[type].maxLevel);   // свой предел (термы — 1, римский дом — 5)
     return m;
   },
 

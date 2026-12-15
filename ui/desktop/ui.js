@@ -241,6 +241,7 @@ const UI = {
   renderMap() {
     const map = $('#map');
     map.style.gridTemplateColumns = `repeat(${MAP_W}, 1fr)`;
+    Land.apply(map);   // «живая земля»: остров-подложка под прозрачными клетками (ui/common/land.js)
     let html = '';
     const shipAt = Game.shipSpot();
     for (const t of Game.map) {
@@ -255,6 +256,8 @@ const UI = {
         if (B.special) cls.push('special');
         if (b.idle) cls.push('idle');
         if (!B.special && Game.obsoleteType(b.type)) cls.push('obsolete');   // устарело: перестроить или продать
+        if (B.near && !Game.served(b)) cls.push('alone');   // римский дом без терм — не работает
+        else if (b.cold) cls.push('cold');                  // термы холодные — дом без налогов
         if (B.special) inner = `<span class="b">${Art.svg(b.type)}</span>`;
         else {
           cls.push('stage-' + Looks.stage(b.level), 'n' + ic.length, 'bt-' + b.type);
@@ -263,10 +266,12 @@ const UI = {
           inner = `<span class="bw">${ic[2] ? `<span class="b b3">${Art.svg(ic[2])}</span>` : ''}${ic[1] ? `<span class="b b2">${Art.svg(ic[1])}</span>` : ''}<span class="b b1">${Art.svg(ic[0])}</span></span><span class="lvl">${b.level}</span>`;
         }
         const nm = B.special ? F.name : Looks.name(b.type, b.level);
-        title = B.special ? nm : Game.obsoleteType(b.type) ? `${nm} · ур. ${b.level} — устарело: перестройте или продайте` : `${nm} · ур. ${b.level}${this.touch ? '' : ' (Shift+клик — улучшить)'}`;
+        title = B.special ? nm : Game.obsoleteType(b.type) ? `${nm} · ур. ${b.level} — устарело: перестройте или продайте`
+          : B.near && !Game.served(b) ? `${nm} · ур. ${b.level} — без терм рядом не работает`
+          : b.cold ? `${nm} · ур. ${b.level} — ${b.type === 'thermae' ? 'топка холодная: нет дерева или рук' : 'термы рядом холодные — налогов нет'}`
+          : `${nm} · ур. ${b.level}${this.touch ? '' : ' (Shift+клик — улучшить)'}`;
         if (this.upMode) { const u = this.upClass(b); if (u) cls.push(...u.split(' ')); }
-      } else if (t.t === 'forest') inner = `<span class="deco">${Art.svg('tree')}</span>`;
-      else if (t.t === 'hill') inner = `<span class="deco">${Art.svg('hill')}</span>`;
+      } else inner = Land.deco(t);   // роща в лесу, бугры на холме
       if (shipAt && shipAt.x === t.x && shipAt.y === t.y) {
         cls.push('ship-here');
         inner = `<span class="ship-ic">${Art.svg('ship')}</span>`;
@@ -402,6 +407,25 @@ const UI = {
     return Object.entries(res || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip good" title="${Cat.res[k].name}: получите ${v}"><i>${Art.res(k)}</i>+${fmt(v)}</span>`).join('')
       + (logos ? `<span class="chip good logos" title="Логос: получите ${logos}"><i>λ</i>+${fmt(logos)}</span>` : '');
   },
+  /** Термы и римский дом в окне здания: сколько домов у терм, тёплые ли; работает ли дом. */
+  bathsHtml(b) {
+    const B = BUILDINGS[b.type];
+    if (b.type === 'thermae') {
+      const n = Game.housesAround(b);
+      return `<p class="small">Римских домов вокруг: <b>${n}</b> из 4 — их строят стороной к термам, не углом.</p>`
+        + (b.cold ? `<p class="warn">Топка холодная: не хватает дерева или рук — дома вокруг не платят налогов.</p>` : '');
+    }
+    if (!B.near) return '';
+    if (!Game.served(b)) return `<p class="warn">Без терм рядом дом не работает: в нём не живут и налогов не платят. Постройте термы стороной к нему.</p>`;
+    return b.cold ? `<p class="warn">Термы рядом холодные — налогов нет, жители остаются. Нужны дерево и руки для топки.</p>` : '';
+  },
+  /** Предупреждения к продаже: что не поместится в склад (пропадёт) и какие дома перестанут работать (термы). */
+  sellWarnHtml(sl) {
+    const out = [];
+    if (sl.over && Object.keys(sl.over).length) out.push(`Не поместится в склад и пропадёт: ${esc(Msg.resList(Object.entries(sl.over), ''))}.`);
+    if (sl.orphans) out.push(`Римских домов рядом перестанут работать: ${sl.orphans} — без терм в них не живут и налогов не платят.`);
+    return out.map(t => `<p class="warn small">⚠ ${t}</p>`).join('');
+  },
   costHtml(cost, logos = 0) {
     const s = Game.state;
     let h = '';
@@ -441,6 +465,7 @@ const UI = {
     let h = this.prodChips(Game.prodOf(b, fx, level));
     const tr = Game.tradeOf(b, fx, level);
     if (tr) h += `<span class="chip trade" title="${esc(Cat.bld[b.type].tradeNote || '')}">⇄ ${Object.entries(tr).map(([k, v]) => `<i>${Art.res(k)}</i>${v > 0 ? '+' : ''}${num(v)}`).join(' ')}/с</span>`;
+    if (B.fuel) h += Object.entries(B.fuel).map(([k, v]) => `<span class="chip" title="Топка гипокауста: ${esc(Cat.res[k].name.toLowerCase())} в секунду (по силе рук)"><i>🔥</i><i>${Art.res(k)}</i>−${num(v)}/с</span>`).join('');
     if (B.cap) h += `<span class="chip good" title="Места для жителей"><i>👥</i>${Game.houseCapOf(b, fx, level)} мест</span>`;
     if (B.storage) h += `<span class="chip good" title="Прибавка к вместимости складов"><i>${Art.svg('store0')}</i>+${Game.storageOf(b, level)}</span>`;
     if (B.logosBonus) h += `<span class="chip good" title="Бонус к Логосу за карточки"><i>λ</i>+${Math.round((B.logosBonus + (B.logosBonusPerLevel || 0) * (level - 1)) * 100)}% за карточки</span>`;
@@ -737,14 +762,15 @@ const UI = {
           <div class="up-cost"><span class="dim">Перестроить в «${esc(Msg.formName(rb.into, Game.state.epoch))}» ${b.level}-го уровня</span> <span class="chips">${this.costHtml(rb.cost, 0)}</span></div>
           ${rb.reason ? `<div class="item-lock">${esc(Msg.reason(rb.reason))}</div>` : ''}
           <div class="mb-actions"><button class="btn gold" data-action="rebuild" ${rb.ok ? '' : 'disabled'}>Перестроить</button>
-          <button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div></div>`;
-      } else if (sl) {   // доживает: работает, но не улучшается — можно продать
+          <button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
+      } else if (Game.sunsetType(b.type)) {   // доживает: работает, но не улучшается — можно продать
         h += `<div class="upgrade obsolete"><div class="up-head"><b>⏳ Доживает</b></div>
-          <p class="small">После знания «${esc(this.retiringTechName(b.type))}» здание ещё работает, но слабее; новых таких не строят, а это не улучшается. Его можно продать.
+          <p class="small">После знания «${esc(this.retiringTechName(b.type))}» здание ещё работает${Game.scaleOf(b.type) < 1 ? ', но слабее' : ''}; новых таких не строят, а это не улучшается. Его можно продать.${b.type === 'house' ? ' Новое жильё — римские дома у терм.' : ''}
           <a href="#" data-pedia="a:epochs">Как устроены перемены</a></p>
-          <div class="mb-actions"><button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div></div>`;
+          <div class="mb-actions"><button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
       }
       h += `<div class="sect">Сейчас</div><div class="chips">${this.outputHtml(b)}</div>`;
+      h += this.bathsHtml(b);
       if (b.idle) h += `<p class="warn">Простаивает: не хватает сырья.</p>`;
       if (b.rest === 'full') h += `<p class="rest">Отдыхает: всё, что здание даёт, уже не помещается в склады — сырьё не тратится.</p>`;
       if (b.rest === 'part') h += `<p class="rest">Часть того, что здание даёт, уже не помещается в склады — сырья уходит меньше.</p>`;
@@ -767,8 +793,9 @@ const UI = {
       }
       h += '</div></div>';
     }
-    // устаревшее и доживающее здание продают (кнопка выше) — «Снести» даром рядом с «Продать» не показываем
-    h += `<div class="mb-actions">${B.special ? '<button class="btn ghost small" data-action="stash">📦 Убрать на склад</button>' : Game.sellInfo(b) ? '' : '<button class="btn ghost danger small" data-action="demolish">Снести</button>'}
+    // устаревшее и доживающее здание продают кнопкой выше; рабочее — внизу, с подтверждением (вернётся только половина ресурсов)
+    const plainSell = !B.special && !Game.obsoleteType(b.type) && !Game.sunsetType(b.type);
+    h += `<div class="mb-actions">${B.special ? '<button class="btn ghost small" data-action="stash">📦 Убрать на склад</button>' : plainSell ? '<button class="btn ghost danger small" data-action="sell-ask">💰 Продать…</button>' : ''}
       <button class="btn ghost small" data-action="close">Закрыть</button></div>`;
     this.showModal(h);
   },
@@ -969,7 +996,13 @@ const UI = {
     if (act === 'wonder-up') { if (Game.upgradeWonder(a.dataset.type)) { this.closeModal(); this.renderMap(); this.renderAll(); this.toast(`✨ ${esc(Cat.bld[a.dataset.type].name)}!`); } return; }
     if (act === 'rebuild' && b) { if (Game.rebuild(b)) { this.renderMap(); this.renderAll(); this.showBuilding(b); } return; }
     if (act === 'sell' && b) { if (Game.sell(b)) { this.closeModal(); this.renderMap(); this.renderAll(); } return; }
-    if (act === 'demolish' && b) { if (Game.demolish(b)) { this.closeModal(); this.renderMap(); this.renderAll(); } }
+    if (act === 'sell-ask' && b) {
+      const sl = Game.sellInfo(b);
+      if (!sl) return;
+      return this.confirmModal(`Продать «${esc(Looks.name(b.type, b.level))}» ${b.level}-го уровня? Вернётся весь λ его уровней за Логос
+        и половина ресурсов постройки и улучшений:</p><p class="chips">${this.gainHtml(sl.res, sl.logos)}</p>${this.sellWarnHtml(sl)}<p>`, 'Продать',
+        () => { if (Game.sell(b)) { this.renderMap(); this.renderAll(); } });
+    }
     if (act === 'stash' && b) {
       if (Game.stashWonder(b)) { this.closeModal(); this.renderMap(); this.renderAll(); this.toast(`📦 ${esc(Cat.bld[b.type].name)} — на складе. Поставить снова: вкладка «Строить» → «Чудеса».`); }
     }

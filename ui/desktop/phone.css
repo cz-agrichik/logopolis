@@ -24,6 +24,7 @@
   white-space: pre-line; pointer-events: none; }
 /* режим улучшения: что можно улучшить прямо сейчас — зелёная стрелка, что нельзя — бледнее */
 body.up-mode .tile:not(.has-b):not(.t-sea) { filter: brightness(.85) saturate(.7); }
+body.up-mode #map.land .tile:not(.has-b):not(.t-sea) { box-shadow: inset 0 0 0 100px rgba(20,30,40,.22); }
 body.up-mode .tile.up-ok { box-shadow: inset 0 0 0 2px #8fd05a; }
 body.up-mode .tile.up-ok::before { content: '⬆'; position: absolute; left: 1px; top: 1px; z-index: 4; width: 13px; height: 13px; border-radius: 50%;
   background: #4f7a2e; color: #fff; font-size: 9px; line-height: 13px; text-align: center; font-weight: 700; }

@@ -8,7 +8,10 @@
 
 Object.assign(Game, {
   /** Самый высокий уровень зданий во всех открытых эпохах (с type — и с его знаниями maxLevelTech: склады до 18-го). */
-  topLevel(type) { return Math.max(...EPOCHS.map(E => E.maxLevel || 0), ...Object.values((type && BUILDINGS[type].maxLevelTech) || {})); },
+  topLevel(type) {
+    const m = Math.max(...EPOCHS.map(E => E.maxLevel || 0), ...Object.values((type && BUILDINGS[type].maxLevelTech) || {}));
+    return type && BUILDINGS[type].maxLevel ? Math.min(m, BUILDINGS[type].maxLevel) : m;   // свой предел (термы — 1, римский дом — 5)
+  },
 
   /** Выпуск здания на 1-м уровне «сейчас»: ушедший ресурс заменён преемником (товары → серебро);
    *  знания-условия (prodTech) не учитываются — справка показывает, что здание умеет. */
@@ -85,7 +88,8 @@ Object.assign(Game, {
 
   /**
    * Таблица уровней здания без бонусов, до самого высокого уровня открытых эпох.
-   * kind — что растёт: 'prod' (выпуск ресурса res), 'cap' (места), 'storage' (склад), 'logos' (бонус писцов, в процентах).
+   * kind — что растёт: 'prod' (выпуск ресурса res), 'cap' (места), 'storage' (склад), 'logos' (бонус писцов, в процентах); у терм — ничего (null).
+   * Предел — topLevel: самый высокий уровень открытых эпох или свой предел здания (maxLevel).
    * rows: [{ level, value, step, workers, cost, logos }]; step — множитель к прошлому уровню (у 'logos' — прибавка в процентных пунктах),
    * workers — null, если зданию работники не нужны; на 1-м уровне cost — цена постройки, step — null.
    */
@@ -93,8 +97,8 @@ Object.assign(Game, {
     const B = BUILDINGS[type];
     const P = Object.values(this.refProd(type)).some(v => v > 0) ? this.refProd(type) : (B.prod || {});   // устаревшее — по старому выпуску
     let kind, res = null, value, step = L => this.levelStep(L);
-    if (B.prod) { kind = 'prod'; res = Object.keys(P).find(r => P[r] > 0); value = L => P[res] * this.levelMult(L); }
-    else if (B.cap) { kind = 'cap'; value = L => Math.round(B.cap * this.levelMult(L)); }
+    if (B.cap) { kind = 'cap'; value = L => Math.round(B.cap * this.levelMult(L)); }   // жилище (у римского дома налоги — в prod)
+    else if (B.prod) { kind = 'prod'; res = Object.keys(P).find(r => P[r] > 0); value = L => P[res] * this.levelMult(L); }
     else if (B.storage) { kind = 'storage'; value = L => Math.round(B.storage * this.storeMult(L)); step = L => this.storeMult(L) / this.storeMult(L - 1); }
     else if (B.logosBonus) { kind = 'logos'; value = L => Math.round((B.logosBonus + B.logosBonusPerLevel * (L - 1)) * 100); step = () => Math.round(B.logosBonusPerLevel * 100); }
     const rows = [];

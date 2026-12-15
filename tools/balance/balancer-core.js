@@ -25,20 +25,23 @@ const Balancer = (() => {
     1: { house: 12, field: 4, goatpen: 6, lumber: 10, quarry: 6, workshop: 6, storehouse: 4, mine: 6, port: 4, foundry: 3, scribe: 1 },
     2: { house: 12, field: 4, lumber: 10, quarry: 6, workshop: 10, storehouse: 6, mine: 6, port: 5, scribe: 2, vineyard: 4, olivegrove: 12, forge: 6 },
     3: { house: 14, field: 4, lumber: 10, quarry: 6, workshop: 12, storehouse: 6, port: 6, scribe: 3, vineyard: 10, olivegrove: 12, forge: 6 },
-    // Римский Кипр — описан на 3/8 (шесть знаний), уровни — прежние (до 15-го; склады после «Обожжённого кирпича» — до 18-го):
-    //   пока тот же город, что в конце эллинского. Жилища в Риме выше 15-го не растут, даже когда предел остальных зданий поднимется
-    4: { house: 14, field: 4, lumber: 10, quarry: 6, workshop: 12, storehouse: 6, port: 6, scribe: 3, vineyard: 10, olivegrove: 12, forge: 6 },
+    // Римский Кипр — описан на 9/16 (девять знаний), уровни — прежние (до 15-го; склады после «Обожжённого кирпича» — до 18-го).
+    //   После «Римской архитектуры» жилища доживают: к концу описанной части 10 из 14 проданы, вместо них — 2 термы и 6 римских домов
+    //   (до 4 у каждых терм; на карте их ставит placeBaths). Жилища выше 15-го не растут, даже когда предел остальных зданий поднимется.
+    //   Римский дом 5-го уровня — 1.25 жилища 15-го по местам (клетка терм — на четыре дома) и ещё налоги; лишние жители только едят,
+    //   поэтому домов столько, чтобы зерно сходилось
+    4: { house: 4, field: 4, lumber: 10, quarry: 6, workshop: 12, storehouse: 6, port: 6, scribe: 3, vineyard: 10, olivegrove: 12, forge: 6, thermae: 2, domus: 6 },
   };
   // Сколько λ игрок тратит за эпоху на уровни зданий (ориентир; остальной Логос уходит на знания, чудеса и переход)
-  const BUDGET = { 0: 100, 1: 300, 2: 500, 3: 1100, 4: 0 };   // римский — пока ничего
+  const BUDGET = { 0: 100, 1: 300, 2: 500, 3: 1100, 4: 200 };   // римский — пока только римские дома (3-й и 5-й уровни: 6 + 24 λ × 6 домов) и склады
   // Цель пути «ресурсами» на всю эпоху (зерно) и какая часть эпохи уже описана в игре. Для недописанной эпохи цель части —
   // доля по выпуску: части равны по времени, мощь растёт как в описанной части (геометрически), значит, на первую из n частей
   // приходится (g − 1) / (gⁿ − 1), где g — во сколько раз вырос город за описанную часть.
-  // Римский Кипр описан на 3/8 (6 знаний из ≈16 и два обязательных чуда): цель части — по доле выпуска
-  const TARGET = { 3: { labor: 7e6, techs: 5e6, part: 1 }, 4: { labor: 16e6, techs: 13e6, part: 3 / 8 } };   // labor — весь путь «ресурсами», techs — из него знания «через силу»
+  // Римский Кипр описан на 9/16 (9 знаний из ≈16, два обязательных чуда, термы и римские дома): цель части — по доле выпуска
+  const TARGET = { 3: { labor: 7e6, techs: 5e6, part: 1 }, 4: { labor: 16e6, techs: 13e6, part: 9 / 16 } };   // labor — весь путь «ресурсами», techs — из него знания «через силу»
   // курс обрядов — BALANCE.riteRate медных λ за минуту выпуска на начало эпохи × BALANCE.logosInflation (дальше заданных — последняя)
   // payback — за сколько часов должно окупаться необязательное чудо; raidStock — какая доля склада в среднем лежит в запасах (для стен)
-  // last — последняя эпоха расчёта: по умолчанию все открытые в игре (до римского Кипра, он пока описан на 3/8)
+  // last — последняя эпоха расчёта: по умолчанию все открытые в игре (до римского Кипра, он пока описан на 9/16)
   const DEFAULTS = { last: 4, stock: 0.6, payback: 1.5, raidStock: 1 / 3 };
 
   function run(opts = {}) {
@@ -91,6 +94,13 @@ const Balancer = (() => {
     for (const t of T) for (const [from, to] of Object.entries((t.retire && t.retire.buildings) || {}))
       for (const x of (typeof to === 'string' ? [to] : Object.values(to))) succ[x] = (succ[x] || []).concat(from);
 
+    /** Термы и римские дома — на карту: римский дом работает, только если касается терм стороной (Game.served).
+     *  Термы — в ряд через две клетки, по четыре дома вокруг каждых. Остальные здания балансера стоят «вне карты» (x = 0, y = id). */
+    function placeBaths(list) {
+      const th = list.filter(b => b.type === 'thermae'), dm = list.filter(b => B[b.type].near === 'thermae'), side = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      th.forEach((t, i) => { t.x = 3 + 3 * (i % 5); t.y = 2 + 4 * Math.floor(i / 5); });
+      dm.forEach((d, i) => { const t = th[Math.floor(i / 4)]; if (!t) return; d.x = t.x + side[i % 4][0]; d.y = t.y + side[i % 4][1]; });
+    }
     /** Конец эпохи e из города на её начало: здания из plan[e], уровни — по бюджету λ. */
     function buildEnd(e, prev) {
       const L = LEVEL(e), isL = l => !!BAL.wisdomLevels[l];
@@ -116,6 +126,7 @@ const Balancer = (() => {
           blds.push(Object.assign(mk(t, lv), { start: lv, how: !old ? 'new' : old === t ? 'had' : 'rebuild', rebuiltFrom: old !== t ? old : null }));
         }
       }
+      placeBaths(blds);
       const keepW = st0.buildings.filter(b => B[b.type].special);   // чудеса прошлых эпох, которые ещё чудеса
       const have = new Set(keepW.map(b => b.type).concat(st0.buildings.map(b => b.from).filter(Boolean)));
       const newW = wonders(e, false).filter(t => !have.has(t) && !(B[t].retire && B[t].retire.epoch <= e));
@@ -158,7 +169,7 @@ const Balancer = (() => {
       //    если зерна не хватает — сначала поля; если новых работников некуда поселить — сначала жилище
       const prodB = () => G.state.buildings.filter(x => !B[x.type].special && !['house', 'storehouse', 'scribe'].includes(x.type) && canStep(x));
       const lowest = list => list.sort((a, c) => a.level - c.level || cost(a) - cost(c))[0];
-      const houses = () => G.state.buildings.filter(x => x.type === 'house' && canStep(x));
+      const houses = () => G.state.buildings.filter(x => B[x.type].cap && canStep(x));   // жилища и римские дома
       for (let guard = 0; guard < 3000; guard++) {
         const food = G.production(fx, G.popCap(fx), 0.001).rates.food;
         let b = food < 0 ? lowest(prodB().filter(x => x.type === 'field')) || lowest(prodB()) : lowest(prodB());
@@ -327,7 +338,7 @@ const Balancer = (() => {
         else if (b.how === 'rebuild') { d.rebuilt.push(b.rebuiltFrom); addTo(d.buildRes, G.liveCost(G.baseCost(b.type))); }
         else {
           d.built++;
-          const own = built[b.type] = (built[b.type] || 0) + 1, mult = Math.pow(BAL.buildCostGrowth, ((endCity.startN || {})[b.type] || 0) + own - 1), c = {};
+          const own = built[b.type] = (built[b.type] || 0) + 1, mult = Math.pow(G.costGrowth(b.type), ((endCity.startN || {})[b.type] || 0) + own - 1), c = {};
           for (const [k, v] of Object.entries(G.baseCost(b.type))) c[k] = Math.ceil(v * mult);
           addTo(d.buildRes, G.liveCost(c));
         }

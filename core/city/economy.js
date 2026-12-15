@@ -58,6 +58,7 @@ Object.assign(Game, {
         if (e.ships.deals) w.deals = (w.deals || 0) + e.ships.deals;
         if (e.ships.choice) w.choice = (w.choice || 0) + e.ships.choice;
         if (e.ships.buy) w.buy = Math.min(w.buy || Infinity, e.ships.buy);
+        if (e.ships.perPort) { w.perPort = (w.perPort || 0) + e.ships.perPort; w.perPortMax = Math.max(w.perPortMax || 0, e.ships.perPortMax || Infinity); }   // «Mare Nostrum»: чаще за каждую гавань
       }
       if (e.noTribute) fx.noTribute = true;
       if (e.publicani) fx.publicani = fx.publicani ? Math.min(fx.publicani, e.publicani) : e.publicani;   // «Эдикт Цицерона»: откупщики берут твёрдую сумму
@@ -124,6 +125,7 @@ Object.assign(Game, {
   /** Производство здания в секунду при полной занятости. */
   prodOf(b, fx = this.fx || this.effects(), level = b.level) {
     const out = {}, lm = this.levelMult(level) * this.scaleOf(b.type, fx);
+    if (!this.served(b)) return out;   // римский дом без терм — налогов не платит
     for (const [k, v] of Object.entries(this.baseProd(b.type))) out[k] = v > 0 ? v * lm * this.bonusMult(b.type, k, fx) : v * lm;
     return out;
   },
@@ -165,7 +167,7 @@ Object.assign(Game, {
   },
   houseCapOf(b, fx = this.fx || this.effects(), level = b.level) {
     const B = BUILDINGS[b.type];
-    if (!B.cap) return 0;
+    if (!B.cap || !this.served(b)) return 0;   // римский дом без терм — в нём не живут
     return Math.round(B.cap * this.levelMult(level)) + (this.form(b.type).capBonus || 0) + fx.houseCap;
   },
   /** Рост вместимости склада по уровням: как выпуск, но с 10-го резче — ×1.2 за ресурсный уровень, ×1.5 за уровень мудрости (BALANCE.storeGrowth). */
@@ -236,6 +238,18 @@ Object.assign(Game, {
     const storage = this.storageCap(fx);
     const rates = {};
     for (const k of RES_KEYS) rates[k] = 0;
+    // топка (fuel, термы): ест дерево по силе рук; дерева не хватает — термы холодные (тепло 0), домам вокруг не до налогов
+    const heat = new Map();
+    for (const b of s.buildings) {
+      const F = BUILDINGS[b.type].fuel;
+      if (!F) continue;
+      const e = this.foodFirst(b) ? effFood : effOther;
+      const ok = e > 0 && Object.entries(F).every(([k, v]) => s.res[k] >= v * e * dt);
+      heat.set(b, ok ? e : 0);
+      if (mark) b.cold = !ok;
+      if (ok) for (const [k, v] of Object.entries(F)) { rates[k] -= v * e; if (log) log.push({ b, k, v: -v * e, e, share: 1, fuel: true }); }
+      else if (log) log.push({ b, skip: 'cold' });
+    }
 
     for (const b of s.buildings) {
       const p = this.prodOf(b, fx);
@@ -245,7 +259,13 @@ Object.assign(Game, {
       let share = 1;
       if (ins.length && outs.length) share = outs.filter(k => s.res[k] < storage - 0.01).length / outs.length;
       if (mark) b.rest = ins.length && share < 1 ? (share === 0 ? 'full' : 'part') : null;
-      const e = this.foodFirst(b) ? effFood : effOther;
+      // здание без работников (налоги римского дома) от рук не зависит; дому нужны тёплые термы рядом
+      let e = !this.workersOf(b) ? 1 : this.foodFirst(b) ? effFood : effOther;
+      if (BUILDINGS[b.type].near) {
+        e *= this.nearHeat(b, heat);
+        if (mark) b.cold = this.served(b) && e <= 0;
+        if (e <= 0) { if (log && this.served(b)) log.push({ b, skip: 'cold' }); continue; }
+      }
       if (share === 0) { if (mark) b.idle = false; if (log) log.push({ b, skip: 'full' }); }
       else {
         // inKeep (гавань): сырьё — только излишек сверх запаса на складе (keepPct); меньше — здание ждёт, а не «простаивает без сырья»
@@ -306,17 +326,17 @@ Object.assign(Game, {
     for (const x of log) {
       const t = x.b.type, L = x.b.level;
       if (x.skip) {
-        for (const k of Object.keys(this.baseProd(t))) {
+        for (const k of Object.keys(BUILDINGS[t].fuel || this.baseProd(t))) {   // холодные термы — по топке
           const key = k + '|' + t + '|' + L + '|' + x.skip;
           (rows[key] = rows[key] || { k, type: t, level: L, skip: x.skip, n: 0 }).n++;
         }
         continue;
       }
-      const key = x.k + '|' + t + '|' + L + '|' + x.e + '|' + x.share + '|' + !!x.trade;
-      const base = (x.trade ? this.baseTrade(t) : this.baseProd(t))[x.k];
+      const key = x.k + '|' + t + '|' + L + '|' + x.e + '|' + x.share + '|' + !!x.trade + '|' + !!x.fuel;
+      const base = x.fuel ? -BUILDINGS[t].fuel[x.k] : (x.trade ? this.baseTrade(t) : this.baseProd(t))[x.k];
       const extra = (x.trade ? 1 : this.scaleOf(t, fx)) * (x.trade && base > 0 ? this.tradeBonus(t, fx) : 1);   // вполсилы / наценка — отдельным множителем
       const sell = !!(x.trade && BUILDINGS[t].trade.sell);   // продажа: бонусы — объём, и у сырья тоже
-      const r = rows[key] = rows[key] || { k: x.k, type: t, level: L, n: 0, perOne: x.v, total: 0, base, lm: this.levelMult(L), extra, eff: x.e, share: x.share, trade: !!x.trade, sell };
+      const r = rows[key] = rows[key] || { k: x.k, type: t, level: L, n: 0, perOne: x.v, total: 0, base, lm: x.fuel ? 1 : this.levelMult(L), extra, eff: x.e, share: x.share, trade: !!x.trade, sell, fuel: !!x.fuel };
       r.n++; r.total += x.v;
     }
     for (const r of Object.values(rows)) {
@@ -368,7 +388,7 @@ Object.assign(Game, {
     const s = this.state, fx = this.effects(false), P = this.production(fx, s.pop, 0.001), out = {};
     for (const k of RES_KEYS) out[k] = 0;
     for (const b of s.buildings) {
-      const e = this.foodFirst(b) ? P.effFood : P.effOther;
+      const e = !this.workersOf(b) ? 1 : this.foodFirst(b) ? P.effFood : P.effOther;   // налоги домов — без рук (тепло терм не в счёт)
       for (const [k, v] of Object.entries(this.prodOf(b, fx))) if (v > 0) out[k] += v * e;
       const t = !BUILDINGS[b.type].trade || BUILDINGS[b.type].trade.keep ? null : this.tradeOf(b, fx);
       if (t && Object.keys(t).every(k => t[k] > 0 || s.res[k] > 0)) for (const [k, v] of Object.entries(t)) if (v > 0) out[k] += v * e;

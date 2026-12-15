@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-//  Стройка: цены, постройка, улучшение, склад чудес, снос
+//  Стройка: цены, постройка, улучшение, склад чудес (продажа — core/city/changes.js)
 // ============================================================
 
 Object.assign(Game, {
@@ -15,11 +15,13 @@ Object.assign(Game, {
   buildCost(type) {
     const B = BUILDINGS[type];
     const own = this.state.buildings.filter(b => b.type === type && !b.from).length;   // бывшие чудеса — подарок, цену не поднимают
-    const mult = B.special ? 1 : Math.pow(BALANCE.buildCostGrowth, own);
+    const mult = B.special ? 1 : Math.pow(this.costGrowth(type), own);
     const cost = {};
     for (const [k, v] of Object.entries(this.baseCost(type))) cost[k] = Math.ceil(v * mult);
     return this.liveCost(cost);
   },
+  /** Во сколько раз дороже каждое следующее здание этого типа: своё (costGrowth — термы и римские дома) или общее. */
+  costGrowth(type) { return BUILDINGS[type].costGrowth || BALANCE.buildCostGrowth; },
   canAfford(cost, logos = 0) {
     for (const [k, v] of Object.entries(cost)) if ((this.state.res[k] || 0) < v) return false;
     return this.state.logos >= logos;
@@ -81,6 +83,7 @@ Object.assign(Game, {
     if (B.special && this.stashed(type)) return { ok: true, stashed: true, cost: {}, logos: 0 };
     if (B.special && this.built(type)) return { ok: false, done: true, reason: { code: 'builtAlready' } };
     if (B.upgradeOf && !this.owned(B.upgradeOf)) return { ok: false, locked: true, reason: { code: 'needBuilding', type: B.upgradeOf } };
+    if (B.near && !this.built(B.near)) return { ok: false, cost: this.buildCost(type), logos: 0, reason: { code: 'needBuilding', type: B.near } };   // римский дом — сначала термы
     const { cost, logos } = this.priceOf(type, mode), upgrade = !!B.upgradeOf;
     const max = this.maxCount(type);
     if (max && this.count(type) >= max) return { ok: false, cost, logos, reason: { code: 'maxCount', max } };
@@ -109,6 +112,7 @@ Object.assign(Game, {
     if (this.buildingAt(tile.x, tile.y)) return false;
     if (!B.terrain.includes(tile.t)) return false;
     if (B.coast && !tile.coast) return false;
+    if (B.near && !this.sideTiles(tile.x, tile.y).some(t => { const n = this.buildingAt(t.x, t.y); return n && n.type === B.near; })) return false;   // римский дом — стороной к термам
     if (this.goat && this.goat.x === tile.x && this.goat.y === tile.y) return false;
     return true;
   },
@@ -136,6 +140,7 @@ Object.assign(Game, {
   upgradeCost(type, target) {
     const B = BUILDINGS[type];
     if (this.needsLogos(target)) return { cost: {}, logos: this.upgradeLogos(type, target) };   // λ-уровень: только λ
+    if (B.levelCost) return { cost: this.liveCost(B.levelCost[target] || {}), logos: 0 };   // свои цены уровней (римский дом)
     const k = BALANCE.upCostBase * Math.pow(BALANCE.upCostGrowth, target - 2);   // ×upCostGrowth (1.65) за каждый уровень
     const cost = {};
     for (const [r, v] of Object.entries(this.baseCost(type))) cost[r] = Math.ceil(v * k);
@@ -153,7 +158,7 @@ Object.assign(Game, {
   upgradeLogos(type, target) {
     const w = BALANCE.wisdomLevels[target];
     if (!w) return 0;
-    return w.logos || Math.ceil((BUILDINGS[type].lp || 12) * w.lp);
+    return w.logos ? w.logos * (BUILDINGS[type].symbolicMult || 1) : Math.ceil((BUILDINGS[type].lp || 12) * w.lp);
   },
 
   /** Сведения об улучшении до следующего уровня: цена, хватает ли, причина «нельзя» (кодом). */
@@ -161,6 +166,7 @@ Object.assign(Game, {
     const B = BUILDINGS[b.type];
     if (B.special || this.obsoleteType(b.type) || this.sunsetType(b.type)) return null;   // устаревшее и доживающее не улучшают — перестраивают или продают
     const target = b.level + 1, maxL = this.maxLevel(b.type);
+    if (B.maxLevel && target > B.maxLevel) return { capped: true, target, reason: { code: 'buildingMax', max: B.maxLevel } };   // свой предел здания
     if (target > maxL) {
       // выше предела здание поднимет знание этой эпохи (склады — «Обожжённый кирпич»)
       const more = Object.keys(B.maxLevelTech || {}).find(t => B.maxLevelTech[t] >= target && !this.hasTech(t) && TECH_BY_ID[t].epoch <= this.state.epoch);
@@ -194,15 +200,6 @@ Object.assign(Game, {
     s.buildings = s.buildings.filter(x => x !== b);
     s.stash.push(b.type);
     this.log('stashed', { type: b.type });
-    this.save();
-    return true;
-  },
-
-  /** Снести здание даром. Чудо не сносят (его убирают на склад), устаревшее или доживающее — тоже: его продают (sellInfo). */
-  demolish(b) {
-    if (BUILDINGS[b.type].special || this.sellInfo(b)) return false;
-    this.state.buildings = this.state.buildings.filter(x => x !== b);
-    this.log('demolished', { type: b.type, epoch: this.state.epoch, level: b.level });
     this.save();
     return true;
   },
