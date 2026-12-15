@@ -469,8 +469,9 @@ table.pt tr.lv-logos td:first-child::after { content: ' λ'; font-style: italic;
 .learned-mark { color: var(--good); font-weight: 700; }
 .steps { color: var(--gold); letter-spacing: 1px; }
 /* стадии облика на карте (меняются на уровнях мудрости 3, 5, 7, 9) */
-.tile.stage-2 .lvl { background: #6d7380; }
-.tile.stage-3 .lvl, .tile.stage-4 .lvl { background: #b8860b; }
+/* номер уровня — всегда белый; устаревшее или доживающее здание (судьба — продать) — красный */
+.tile .lvl { background: #fffdf7; color: #2a2017; box-shadow: 0 0 0 1px rgba(42,32,23,.35); }
+.tile.retired .lvl { background: var(--bad); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
 .tile.n1 .bw .b1 { font-size: 1em; left: 50%; top: 50%; }
 .tile.n2 .bw .b1 { font-size: .82em; left: 60%; top: 60%; }
 .tile.n2 .bw .b2 { font-size: .62em; left: 30%; top: 32%; }
@@ -817,6 +818,13 @@ ul.income-notes { font-size: 12.5px; color: var(--ink-2); margin: 2px 0 10px; }
 .upgrade.obsolete p { margin: 0; line-height: 1.4; }
 .upgrade.obsolete .mb-actions { justify-content: flex-start; flex-wrap: wrap; }
 .upgrade.obsolete .btn .chips { display: inline-flex; gap: 4px; }
+/* устарело / доживает: продажа — главный выход, кнопка красная и крупная */
+.upgrade.obsolete { box-shadow: inset 0 0 0 1.5px var(--bad); background: #fbeee9; }
+.upgrade.obsolete .up-head b { color: var(--bad); }
+.upgrade.obsolete .sell-tip { font-weight: 700; color: var(--bad); }
+.btn.sell-loud { background: var(--bad); color: #fff; box-shadow: 0 2px 0 #7d241a; font-weight: 700; }
+.btn.sell-loud:hover { filter: brightness(1.08); }
+.btn.sell-loud .chip { background: rgba(255,255,255,.92); color: var(--ink); }
 .chip.trade { background: #e6eef3; color: #2c5a73; }
 /* устаревшее здание на карте: серое, со значком перемен */
 .tile.obsolete .b { filter: grayscale(.85) opacity(.75); }
@@ -854,7 +862,8 @@ body.placing #map.land .tile.valid:hover { background-color: rgba(196,227,154,.5
 #map.land .tile .b .ico { width: 2em; height: 2em; }
 #map.land .tile.special .b .ico { width: 2.1em; height: 2.1em; }
 #map.land .tile.special .b { transform: translateY(-6%); }
-#map.land .tile .lvl { font-size: 9px; opacity: .88; box-shadow: none; }
+#map.land .tile .lvl { font-size: 9px; opacity: .92; box-shadow: 0 0 0 1px rgba(42,32,23,.3); }
+#map.land .tile.retired .lvl { opacity: 1; box-shadow: none; }
 .tile.has-b.bt-field.canal { background-image: linear-gradient(to right, transparent 3%, #2c6a91 3% 4.5%, #3f86b0 4.5% 11%, #2c6a91 11% 12.5%, transparent 12.5%); }
 
 

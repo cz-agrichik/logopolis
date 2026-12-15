@@ -257,6 +257,7 @@ const UI = {
         if (B.special) cls.push('special');
         if (b.idle) cls.push('idle');
         if (!B.special && Game.obsoleteType(b.type)) cls.push('obsolete');   // устарело: перестроить или продать
+        if (!B.special && (Game.obsoleteType(b.type) || Game.sunsetType(b.type))) cls.push('retired');   // номер уровня — красный
         if (B.near && !Game.served(b)) cls.push('alone');   // римский дом без терм — не работает
         else if (b.cold) cls.push('cold');                  // термы холодные — дом без налогов
         if (B.special) inner = `<span class="b">${Art.svg(b.type)}</span>`;
@@ -268,6 +269,7 @@ const UI = {
         }
         const nm = B.special ? F.name : Looks.name(b.type, b.level);
         title = B.special ? nm : Game.obsoleteType(b.type) ? `${nm} · ур. ${b.level} — устарело: перестройте или продайте`
+          : Game.sunsetType(b.type) ? `${nm} · ур. ${b.level} — доживает: лучше продать`
           : B.near && !Game.served(b) ? `${nm} · ур. ${b.level} — без терм рядом не работает`
           : b.cold ? `${nm} · ур. ${b.level} — ${b.type === 'thermae' ? 'топка холодная: нет дерева или рук' : 'термы рядом холодные — налогов нет'}`
           : `${nm} · ур. ${b.level}${this.touch ? '' : ' (Shift+клик — улучшить)'}`;
@@ -771,13 +773,15 @@ const UI = {
           <a href="#" data-pedia="a:epochs">Как устроены перемены</a></p>
           <div class="up-cost"><span class="dim">Перестроить в «${esc(Msg.formName(rb.into, Game.state.epoch))}» ${b.level}-го уровня</span> <span class="chips">${this.costHtml(rb.cost, 0)}</span></div>
           ${rb.reason ? `<div class="item-lock">${esc(Msg.reason(rb.reason))}</div>` : ''}
-          <div class="mb-actions"><button class="btn gold" data-action="rebuild" ${rb.ok ? '' : 'disabled'}>Перестроить</button>
-          <button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
+          <p class="small sell-tip">💰 Проще всего — продать: вернётся весь λ уровней и половина ресурсов.</p>
+          <div class="mb-actions"><button class="btn sell-loud" data-action="sell">💰 Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button>
+          <button class="btn gold" data-action="rebuild" ${rb.ok ? '' : 'disabled'}>Перестроить</button></div>${this.sellWarnHtml(sl)}</div>`;
       } else if (Game.sunsetType(b.type)) {   // доживает: работает, но не улучшается — можно продать
         h += `<div class="upgrade obsolete"><div class="up-head"><b>⏳ Доживает</b></div>
           <p class="small">После знания «${esc(this.retiringTechName(b.type))}» здание ещё работает${Game.scaleOf(b.type) < 1 ? ', но слабее' : ''}; новых таких не строят, а это не улучшается. Его можно продать.${b.type === 'house' ? ' Новое жильё — римские дома у терм.' : ''}
           <a href="#" data-pedia="a:epochs">Как устроены перемены</a></p>
-          <div class="mb-actions"><button class="btn ghost" data-action="sell">Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
+          <p class="small sell-tip">💰 Его судьба — продажа: вернётся весь λ уровней и половина ресурсов.</p>
+          <div class="mb-actions"><button class="btn sell-loud" data-action="sell">💰 Продать: <span class="chips">${this.gainHtml(sl.res, sl.logos)}</span></button></div>${this.sellWarnHtml(sl)}</div>`;
       }
       h += `<div class="sect">Сейчас</div><div class="chips">${this.outputHtml(b)}</div>`;
       h += this.bathsHtml(b);
