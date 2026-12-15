@@ -742,7 +742,7 @@ test('колоды v4: большую колоду A1 поделили надв�
   // в v14 — слова наших рассказов библиотеки (tools/words/additions_v14.py): A1 3, A2 42, B1 32; ещё 10 правок — подсказки и перевод
   // в v15 — новая редакция «Ποιον να διαλέξω;» (additions_v15.py): A2 8, B1 9; 4 подсказки
   const lvl = l => s.decks.filter(d => D.levelOf(d) === l).reduce((t, d) => t + d.cards.length, 0);
-  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1326, 1010]);
+  assert.deepEqual([lvl('A1'), lvl('A2'), lvl('B1')], [685, 1326, 1324]);
   assert.ok(s.decks.filter(d => D.levelOf(d)).every(d => d.cards.length >= 15 && d.cards.length <= 70));
 });
 
@@ -813,7 +813,7 @@ test('колоды v7: +100 слов B1 и четыре тематические
   assert.equal(D.ensureBuiltins(s), NEWD.length, 'добавились все новые колоды B1');
   const deck = id => s.decks.find(d => d.id === id);
   assert.ok(NEWD.every(id => deck(id).active && D.levelOf(deck(id)) === 'B1'), 'B1 включён — новые колоды B1 тоже');
-  assert.deepEqual(NEWD.map(id => deck(id).cards.length), [30, 19, 26, 19]);   // в v8, v9, v11, v13, v14 и v16 — ещё слова из библиотеки и учебника
+  assert.deepEqual(NEWD.map(id => deck(id).cards.length), [31, 19, 40, 19]);   // в v8, v9, v11, v13, v14, v16 и v17 — ещё слова из библиотеки и учебника
   assert.ok(deck('b1-verbs').cards.some(c => c.front === 'αναλύω') && [deck('b1-conn'), deck('b1-conn2')].some(d => d.cards.some(c => c.front === 'σύμφωνα με')));
 });
 
@@ -1561,6 +1561,26 @@ test('Римский Кипр, четвёртая пара: Домашняя ц�
   s.buffs = {}; s.lastSave = C.clock.now - 1000e3;   // 1000 с: 900 в полную силу + 100 на 60%
   const r = G.catchUp();
   assert.ok(r.halved && r.fullMin === 15 && r.rate === 0.6);
+});
+
+test('Игры в Курионе: Римский храм Аполлона Гилата — улучшение святилища на месте; его прежнее и праздники на 5 минут дольше', () => {
+  const C = fresh(), G = romanCity(C), s = G.state, T = C.get('TECH_BY_ID'), B = C.get('BUILDINGS'), R = C.get('RITUAL_BY_ID');
+  assert.equal(T.kourion.logos, 220);
+  s.techs.push('romanarch');
+  const apollo = s.buildings.find(b => b.type === 'sp_apollo') || (s.buildings.push({ id: 978, type: 'sp_apollo', level: 1, x: 11, y: 4 }), s.buildings[s.buildings.length - 1]);
+  G.fx = G.effects();
+  const dur0 = G.ritualDur(R.aphrodisia), logos0 = G.fx.logos;
+  assert.ok(G.buildStatus('sp_hylates').locked);
+  s.logos = 9000; for (const k of Object.keys(s.res)) s.res[k] = 30000;
+  assert.ok(G.research('kourion'));
+  for (const k of Object.keys(s.res)) s.res[k] = 30000;
+  assert.ok(G.upgradeWonder('sp_hylates')); G.fx = G.effects();
+  assert.equal(apollo.type, 'sp_hylates');
+  assert.equal(G.ritualDur(R.aphrodisia), dur0 + 300, 'праздники на 5 минут дольше');
+  assert.equal(G.ritualDur(R.mercuralia), 900 + 300);
+  assert.ok(Math.abs(G.fx.logos - logos0) < 1e-9, 'прежние +20% Логоса остались');
+  assert.ok(G.hasWonder('sp_apollo'), 'святилище — в улучшенном виде: «Гномон» остаётся');
+  assert.deepEqual({ ...B.sp_hylates.effect, riteDur: undefined }, { ...B.sp_apollo.effect, riteDur: undefined });
 });
 
 test('Римская архитектура: жилища доживают; термы жгут дерево; римский дом — только стороной к термам, места и налоги, 1–5 уровни', () => {

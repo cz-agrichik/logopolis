@@ -159,7 +159,7 @@ const EPOCHS = [
   { maxLevel: 12, advance: { pop: 150, specials: ['sp_salamis', 'sp_aphrodite', 'sp_apollo'], allTechs: true, logos: 400, res: { silver: 2500, iron: 1500, stone: 10000 } } },
   // эллинский Кипр → Римский Кипр (58 г. до н. э., закон Клодия): обязательные чудеса — Стоя Зенона, Гавань Нового Пафоса, Дворец Вуни
   { maxLevel: 15, advance: { pop: 200, specials: ['sp_stoa', 'sp_neapaphos', 'sp_vouni'], allTechs: true, logos: 700, res: { silver: 6000, amphora: 10000, stone: 20000, papyrus: 40 } } },
-  // Римский Кипр — в разработке: описаны девять знаний, римский храм Афродиты, Гробница Лазаря и Статуя Зенона; перехода дальше пока нет.
+  // Римский Кипр — в разработке: описаны двенадцать знаний, римские храмы Афродиты и Аполлона, Гробница Лазаря и Статуя Зенона; перехода дальше пока нет.
   //   Уровни зданий — эллинские (15), склады после «Обожжённого кирпича» — до 18-го; жилища выше 15-го не поднимутся и потом —
   //   после «Римской архитектуры» они доживают, а новое жильё — римские дома у терм (до 5-го уровня). must — обязательные чудеса будущего перехода; план эпохи — tools/balance/rome.js
   { maxLevel: 15, must: ['sp_paphia', 'sp_lazarus'] },
@@ -291,6 +291,12 @@ const BUILDINGS = {
   //   статуя в цене железом. Монет нет — их забирают откупщики.
   sp_zenostatue: { special: true, epoch: 4, upgradeOf: 'sp_stoa', tech: 'romanstoa', terrain: ['plain'], cost: { iron: 2500, amphora: 6000, stone: 6000, papyrus: 30 }, logos: 140,
     effect: { riteDur: { vigil: 240, hornedfeast: 240, morningstar: 240, gnomon: 240, liturgy: 240, lazarus: 240 } } },
+  // Римский храм Аполлона Гилата (знание «Игры в Курионе») — улучшение Святилища Аполлона Гилата на том же месте, необязательное, за λ:
+  //   храм перестроен на подиуме около 100 г., у дороги к нему — стадион Куриона (II в., ≈6000 зрителей). Его прежнее (+15% ко всему,
+  //   +20% Логоса) и праздники на 5 минут дольше — как Театр Нового Пафоса, и вместе с ним (Фалисии, Халкеи, Афродисии, Меркуралии).
+  //   Монет нет — их забирают откупщики. ≈125 тыс. зерна ресурсами — как Статуя Зенона.
+  sp_hylates: { special: true, epoch: 4, upgradeOf: 'sp_apollo', tech: 'kourion', terrain: ['plain'], cost: { brick: 8000, wood: 8000, iron: 1500, amphora: 4000, papyrus: 30 }, logos: 160,
+    effect: { logos: 0.2, all: 0.15, riteDur: { thalysia: 300, chalkeia: 300, aphrodisia: 300, mercuralia: 300 } } },
 };
 
 // Знания: λ + ресурсы (путь «с умом») или только ресурсы (путь «через силу»). effect — постоянный бонус.
@@ -430,7 +436,7 @@ const TECHS = [
   //   открывает термы и римский дом
   { id: 'romanarch', epoch: 4, logos: 190, cost: { brick: 12000, wood: 20000, iron: 2000, papyrus: 30 }, labor: { papyrus: 310, silver: 20000, iron: 9000, brick: 20000, wood: 20000, amphora: 10000 }, req: ['firedbrick'],
     retire: { sunset: ['house'] } },
-  // Четвёртая пара: 200 и 210 λ «с умом» (+ ≈155–165 тыс. ресурсами), «через силу» — ≈1.0 и ≈1.06 млн (по курсу балансера).
+  // Четвёртая тройка: 200, 210 и 220 λ «с умом» (+ ≈155–165 тыс. ресурсами), «через силу» — ≈1.01, ≈1.05 и ≈1.1 млн (по курсу балансера).
   // housechurch — «Домашняя церковь» (ἡ κατ’ οἶκον ἐκκλησία: христиане собираются по домам, крестятся «всем домом»):
   //   обряд «Всей семьёй» становится Агапой — руки ×2 и всё производство +10%
   { id: 'housechurch', epoch: 4, logos: 200, cost: { amphora: 13000, food: 20000, brick: 6000, papyrus: 40 }, labor: { papyrus: 320, silver: 20000, iron: 9500, amphora: 20000, food: 20000, brick: 20000 }, req: ['christians', 'romanarch'] },
@@ -438,6 +444,8 @@ const TECHS = [
   //   пока игрока нет, город работает в полную силу втрое дольше (15 минут, а не 5), а дальше — на 60%, а не вполовину
   { id: 'caracalla', epoch: 4, logos: 210, cost: { papyrus: 60, silver: 2800, iron: 2000, wood: 15000 }, labor: { papyrus: 340, silver: 20000, iron: 10000, amphora: 20000, wood: 20000, brick: 20000 }, req: ['marenostrum', 'romanstoa'],
     effect: { offline: { fullMult: 3, rate: 0.6 } } },
+  // kourion — «Игры в Курионе» (220 λ): открывает Римский храм Аполлона Гилата со стадионом — улучшение святилища на месте
+  { id: 'kourion', epoch: 4, logos: 220, cost: { papyrus: 45, silver: 2200, brick: 8000, amphora: 9000 }, labor: { papyrus: 350, silver: 20000, iron: 12000, amphora: 20000, brick: 20000, wood: 20000 }, req: ['romanarch'] },
 ];
 const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
 

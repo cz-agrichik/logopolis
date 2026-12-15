@@ -1101,6 +1101,21 @@ const Art = (() => {
       <path d="M9 25 q3 -3 6 0 q-3 1 -6 0Z M49 25 q3 -3 6 0 q-3 1 -6 0Z" fill="${C.white}" ${st(.9)}/>
       <path d="M28.6 7.4 A3.6 3.6 0 0 0 35.4 7.4 A3 3 0 0 1 28.6 7.4Z" fill="${C.wheat}" ${st(.8)}/>
       <path d="M32 1.2 L32.9 3.4 L35 4.2 L32.9 5 L32 7.2 L31.1 5 L29 4.2 L31.1 3.4Z" fill="#ffe69a" ${st(.6)}/>`,
+    // Римский храм Аполлона Гилата: храм на высоком подиуме с лестницей и колоннами, солнце Аполлона, а впереди — стадион Куриона:
+    //   скамьи подковой и песчаная дорожка
+    sp_hylates: shadow(30) + `
+      ${[0, 30, 60, 90, 120, 150].map(a => { const r = (a + 195) * Math.PI / 180; return `<path d="M${(13 + Math.cos(r) * 6).toFixed(1)} ${(14 + Math.sin(r) * 6).toFixed(1)} L${(13 + Math.cos(r) * 10).toFixed(1)} ${(14 + Math.sin(r) * 10).toFixed(1)}" stroke="${C.fire}" stroke-width="1.8" stroke-linecap="round"/>`; }).join('')}
+      <circle cx="13" cy="14" r="4.6" fill="${C.fireL}" ${st(1.2)}/>
+      <rect x="27" y="29" width="33" height="14" fill="${C.stone}" ${st(1.5)}/>
+      <path d="M37 43 L37 36 L50 36 L50 43" fill="${CALC}" ${st(1.1)}/><path d="M37 38.4 L50 38.4 M37 40.8 L50 40.8" stroke="${CALCD}" stroke-width=".9"/>
+      ${[31, 38.5, 46, 53.5].map(x => `<rect x="${x}" y="15" width="4" height="14" fill="${C.plaster}" ${st(1.2)}/><rect x="${x - .8}" y="13.4" width="5.6" height="2.2" fill="${CALC}" ${st(.8)}/>`).join('')}
+      <rect x="28" y="10.4" width="31" height="3.4" fill="${C.plaster}" ${st(1.3)}/><path d="M27 10.4 L43.5 2.6 L60 10.4Z" fill="${TER}" ${st(1.4)}/>
+      <path d="M32 9 L43.5 3.8 L55 9" fill="none" stroke="${TERL}" stroke-width=".9"/><circle cx="43.5" cy="7.2" r="1.3" fill="${C.bronze}" ${st(.7)}/>
+      <path d="M2 41 L34 41 A10 8.5 0 0 1 34 58 L2 58Z" fill="${CALC}" ${st(1.6)}/>
+      <path d="M2 44 L34 44 A7 5.6 0 0 1 34 55.2 L2 55.2" fill="none" stroke="${CALCD}" stroke-width="1"/>
+      <path d="M2 46.6 L33.4 46.6 A4.6 3.4 0 0 1 33.4 53.4 L2 53.4Z" fill="#e8cf98" ${st(1.2)}/>
+      <path d="M4 50 L31 50" stroke="#fff6df" stroke-width="1" stroke-dasharray="2.6 1.8"/>
+      <path d="M8 46.6 L8 53.4" stroke="#fff6df" stroke-width="1.1"/>`,
     // Гробница Лазаря в Китионе: высеченный в скале вход, откатный камень, мраморный саркофаг с лампадой и пальмовая ветвь
     sp_lazarus: shadow(29) + `<path d="M4 55 Q5 22 32 17 Q59 22 60 55Z" fill="${CALC}" ${st(1.6)}/>
       <path d="M10 38 Q17 33 22 36 M44 27 Q51 26 55 33" stroke="${CALCD}" stroke-width="1.2" fill="none"/>
@@ -1558,7 +1573,7 @@ const Art = (() => {
       <path d="M10 53 Q24 46 34 50" fill="none" stroke="${C.greenD}" stroke-width="1.6" stroke-linecap="round"/>
       ${[[14, 51.4, -30], [19, 49.2, -20], [24, 48, -8], [29, 48.4, 6]].map(([x, y, a]) => `<ellipse cx="${x}" cy="${y - 2}" rx="1.6" ry="3.4" transform="rotate(${a} ${x} ${y})" fill="${C.green}" ${st(.8)}/><ellipse cx="${x + 1}" cy="${y + 2.6}" rx="1.6" ry="3.2" transform="rotate(${a + 100} ${x} ${y})" fill="${C.green}" ${st(.8)}/>`).join('')}
       <circle cx="45" cy="49" r="6.4" fill="${TER}" ${st(1.6)}/><circle cx="45" cy="49" r="3.6" fill="none" stroke="#f3d6c4" stroke-width="1.2" stroke-dasharray="1.6 1.1"/><circle cx="45" cy="49" r="1.2" fill="#f3d6c4"/>`,
-    // Стадион Куриона (знание пока спрятано — ждёт бонуса и названия): беговая дорожка с одним скруглённым концом, ряды скамей и оливковая ветвь — масло атлетов и наград
+    // Игры в Курионе: беговая дорожка стадиона с одним скруглённым концом, ряды скамей и оливковая ветвь — масло атлетов и наград
     t_kourion: tdisc + `<path d="M9 22 L36 22 A12 12 0 0 1 36 46 L9 46Z" fill="${CALC}" ${st(1.6)}/>
       <path d="M9 25 L36 25 A9 9 0 0 1 36 43 L9 43" fill="none" stroke="${CALCD}" stroke-width="1"/>
       <path d="M9 28 L36 28 A6 6 0 0 1 36 40 L9 40Z" fill="#e8cf98" ${st(1.2)}/>
