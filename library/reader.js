@@ -451,6 +451,65 @@
     marginTimer = setTimeout(renderMarginNotes, 120);
   }
 
+  // ───────────────────── Озвучка ─────────────────────
+  // Голос системы (Web Speech API), греческий. Слово звучит само, как только на него нажали (галочка «произносить сразу»
+  // внизу карточки слова, ReaderStore.say: по умолчанию включена), и по кнопке 🔊 рядом со словом и с оборотом. Греческого голоса нет — само молчит,
+  // по кнопке и при первой попытке на странице — подсказка, как его поставить.
+  const speech = (() => {
+    const synth = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined" ? window.speechSynthesis : null;
+    let voice = null;
+    let voicesKnown = false;   // список голосов уже пришёл (в Chrome — не сразу); пока не пришёл, просим по языку el-GR
+    let warned = false;
+    function pick() {
+      const voices = synth.getVoices() || [];
+      voicesKnown = voices.length > 0;
+      const greek = voices.filter(v => /^el(-|_|$)/i.test(v.lang || ""));
+      voice = greek.find(v => /natural|online|premium|enhanced/i.test(v.name || "")) || greek[0] || null;
+    }
+    if (synth) {
+      try { pick(); } catch (error) { /* голоса придут позже */ }
+      if (synth.addEventListener) synth.addEventListener("voiceschanged", pick);
+      else synth.onvoiceschanged = pick;
+    }
+    return {
+      ok: Boolean(synth),
+      /** auto — сама, при нажатии на слово: без голоса подсказка только один раз. */
+      say(text, auto = false) {
+        if (!synth || !text) return;
+        if (!voice && voicesKnown) {
+          if (!auto || !warned) toast(T.popover.noVoice);
+          warned = true;
+          return;
+        }
+        try {
+          synth.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = voice ? voice.lang : "el-GR";
+          if (voice) utterance.voice = voice;
+          utterance.rate = 0.9;
+          synth.speak(utterance);
+        } catch (error) { /* без звука */ }
+      },
+    };
+  })();
+  let sayEnabled = store.say.on();
+  /** Кнопка 🔊: произносит то, что вернёт what(). */
+  function sayButton(label, what) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "popover__say";
+    node.title = label;
+    node.setAttribute("aria-label", label);
+    node.hidden = !speech.ok;
+    node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.8v12.4l-4.8-3.7H4z"></path>'
+      + '<path d="M15.6 9.2a4 4 0 0 1 0 5.6"></path><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"></path></svg>';
+    node.addEventListener("click", () => {
+      metrika.event("Читалка", "нажали 🔊");
+      speech.say(what());
+    });
+    return node;
+  }
+
   // ───────────────────── Карточка слова ─────────────────────
 
   const popover = document.createElement("div");
@@ -471,6 +530,7 @@
   const pPhraseTop = el("div", "popover__top", pPhrase);
   const pPhraseHead = el("span", "popover__form", pPhraseTop);
   pPhraseHead.lang = "el";
+  pPhraseTop.append(sayButton(T.popover.sayPhrase, () => currentPhrase && currentPhrase.head));
   const pPhraseChip = el("span", "chip popover__pos popover__phrase-chip", pPhraseTop);
   pPhraseChip.textContent = T.popover.phraseChip;
   const pPhraseLevel = el("span", "chip chip--level", pPhraseTop);
@@ -479,6 +539,7 @@
   pWordLabel.textContent = T.popover.wordInPhrase;
   const pTop = el("div", "popover__top", popover);
   const pForm = el("span", "popover__form", pTop);
+  pTop.append(sayButton(T.popover.say, () => currentWord && currentWord.form));
   const pPos = el("span", "chip popover__pos", pTop);
   const pGloss = el("div", "popover__gloss", popover);
   const pEn = el("div", "popover__en", popover);
@@ -495,6 +556,18 @@
   const pSentenceText = el("div", "popover__sentence-text", pSentence);
   const pActions = el("div", "popover__actions", popover);
   const pError = el("div", "popover__error", popover);
+  // галочка «произносить сразу» — здесь, а не в шапке: на телефоне в шапке нет места (название книги и так еле видно)
+  const pSayAuto = el("label", "popover__say-auto", popover);
+  pSayAuto.hidden = !speech.ok;
+  const pSayAutoBox = el("input", "", pSayAuto);
+  pSayAutoBox.type = "checkbox";
+  pSayAutoBox.checked = sayEnabled;
+  pSayAuto.append(T.popover.sayAuto);
+  pSayAutoBox.addEventListener("change", () => {
+    sayEnabled = pSayAutoBox.checked;
+    metrika.event("Читалка", "произносить сразу", sayEnabled ? "включили" : "выключили");
+    try { store.say.set(sayEnabled); } catch (error) { /* не сохранится — не страшно */ }
+  });
   document.body.appendChild(popover);
   // Клики внутри карточки не должны закрывать её (кнопки перерисовываются на лету).
   popover.addEventListener("click", event => event.stopPropagation());
@@ -677,6 +750,7 @@
     renderPopoverActions();
     popover.hidden = false;
     positionPopover(element);
+    if (sayEnabled) speech.say(word.form, true);
   }
 
   const isPhone = () => window.matchMedia("(max-width: 600px)").matches;

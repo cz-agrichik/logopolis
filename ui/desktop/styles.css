@@ -369,6 +369,20 @@ label.btn { display: inline-block; }
 .q:hover { background: var(--accent); color: #fff; }
 .tile.goat { z-index: 2; }
 .tile.goat .goat-ic { filter: drop-shadow(0 2px 1px rgba(0,0,0,.35)); pointer-events: none; display: flex; }
+/* беглая коза: прибегает, скачет и иногда оборачивается, за пару секунд до конца — убегает; вакханка танцует и кружится.
+   Задержки двух первых анимаций (прибежала, убежит) ставит renderMap — от срока козы */
+.tile.goat .goat-ic { animation: goatIn .7s ease-out both, goatOut .9s ease-in forwards; }
+.tile.goat .goat-ic .g-move, .tile.goat .goat-ic .g-turn { display: flex; transform-origin: 50% 90%; }
+.tile.goat .k-goat .g-move { animation: goatHop 1.5s ease-in-out infinite; }
+.tile.goat .k-goat .g-turn { animation: goatTurn 7s steps(1) infinite; }
+.tile.goat .k-maenad .g-move { animation: maenadDance 1.3s ease-in-out infinite; }
+.tile.goat .k-maenad .g-turn { animation: maenadTwirl 5s ease-in-out infinite; }
+@keyframes goatIn { from { transform: translateX(-70%) translateY(-10%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes goatOut { to { transform: translateX(80%) translateY(-8%); opacity: 0; } }
+@keyframes goatHop { 0%, 45%, 100% { transform: none; } 15% { transform: translateY(-16%) rotate(-5deg); } 30% { transform: translateY(0) rotate(2deg); } }
+@keyframes goatTurn { 0% { transform: none; } 50% { transform: scaleX(-1); } }
+@keyframes maenadDance { 0%, 100% { transform: rotate(-7deg); } 50% { transform: translateY(-8%) rotate(7deg); } }
+@keyframes maenadTwirl { 0%, 78%, 100% { transform: none; } 86% { transform: scaleX(-1); } 94% { transform: scaleX(1); } }
 .sect { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin-top: 8px; }
 .lore { font-style: italic; color: #4c3d2c; line-height: 1.55; }
 .em-actions { display: flex; gap: 10px; justify-content: center; }
@@ -715,6 +729,54 @@ ul.income-notes { font-size: 12.5px; color: var(--ink-2); margin: 2px 0 10px; }
 .tile.ship-here .ship-ic { display: flex; pointer-events: none; filter: drop-shadow(0 2px 1px rgba(0,0,0,.35)); animation: shipBob 2.4s ease-in-out infinite; }
 .tile.ship-here .ship-ic .ico { width: 1.8em; height: 1.8em; }
 @keyframes shipBob { 50% { transform: translateY(-2px) rotate(-2deg); } }
+@keyframes shipIn { from { transform: translate(-3em, .3em); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
+
+/* ---------- «Жизнь на карте» (ui/common/life.js): слой поверх клеток, сквозь него кликается ---------- */
+.life { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; font-size: clamp(14px, 2.1vw, 30px); }
+.life > div { position: absolute; inset: 0; }
+.life .wave { position: absolute; width: .9em; height: .25em; animation: waveDrift 6s ease-in-out infinite; }
+.life .wave svg, .life .gull, .life .boat .ico { display: block; width: 100%; height: 100%; }
+@keyframes waveDrift { 0%, 100% { transform: translateX(-.12em); opacity: .15; } 50% { transform: translateX(.12em); opacity: .6; } }
+/* полёт: полоса во всю ширину карты едет от левого края за правый (проценты сдвига — от её ширины, то есть от карты) */
+.life .flight { position: absolute; left: 0; width: 100%; height: 0; animation: fly 46s linear infinite; }
+.life .flight .bob { position: absolute; left: -1.2em; top: 0; animation: gullBob 3.2s ease-in-out infinite; }
+.life .gull { width: .75em; height: .32em; }
+.life .gull .wing { transform-box: fill-box; transform-origin: 50% 80%; animation: flap .45s ease-in-out infinite alternate; }
+@keyframes fly { 0% { transform: translateX(-4%); } 62%, 100% { transform: translateX(104%); } }
+@keyframes gullBob { 50% { transform: translateY(-.4em); } }
+@keyframes flap { to { transform: scaleY(.25); } }
+/* лодки: медленно и всё время на виду; обратная — справа налево */
+.life .flight.boat { animation-name: sailBy; }
+.life .flight.boat .bob { width: 1.15em; height: 1.15em; top: -.15em; animation: boatBob 2.8s ease-in-out infinite; }
+.life .flight.boat.back { animation-name: sailBack; }
+.life .flight.boat.back .bob .ico { transform: scaleX(-1); }
+@keyframes sailBy { from { transform: translateX(-3%); } to { transform: translateX(103%); } }
+@keyframes sailBack { from { transform: translateX(103%); } to { transform: translateX(-3%); } }
+@keyframes boatBob { 50% { transform: translateY(-.06em) rotate(-3deg); } }
+/* дым: два клубка по очереди поднимаются с трубы и тают */
+.life .puff { position: absolute; width: .32em; height: .32em; margin: -.16em 0 0 -.16em; border-radius: 50%; background: rgba(236,232,224,.85);
+  animation: puff 4s ease-out infinite; }
+@keyframes puff { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 15% { opacity: .75; } 100% { transform: translate(.25em, -1.1em) scale(1.7); opacity: 0; } }
+/* пойманная коза прыгает «домой», под ней — облачко пыли; отчаливший корабль уплывает */
+.life .caught { position: absolute; width: calc(100% / 18); height: calc(100% / 11); }
+.life .caught .jump { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: caughtJump 1.3s ease-in forwards; }
+.life .caught .jump .ico { width: 1.6em; height: 1.6em; }
+.life .caught .dust { position: absolute; left: 15%; right: 15%; bottom: 10%; height: 30%; border-radius: 50%; background: radial-gradient(closest-side, rgba(240,225,190,.9), transparent);
+  animation: dust 1s ease-out forwards; }
+@keyframes caughtJump { 0% { transform: none; } 35% { transform: translateY(-55%) rotate(-12deg); } 70% { transform: translateY(-20%) scale(.7); opacity: 1; } 100% { transform: translateY(-40%) scale(.3); opacity: 0; } }
+@keyframes dust { from { transform: scale(.3); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+.life .sail-away { position: absolute; width: calc(100% / 18); height: calc(100% / 11); display: flex; align-items: center; justify-content: center; animation: sailAway 6s ease-in forwards; }
+.life .sail-away .ico { width: 1.8em; height: 1.8em; }
+@keyframes sailAway { 0% { transform: none; opacity: 1; } 70% { opacity: .9; } 100% { transform: translate(2.6em, 1.2em) scale(.6); opacity: 0; } }
+/* поля чуть колышутся, в рощах — ветер (только где есть мышь: на телефоне деревьев много, а батарея одна) */
+#map.land .tile.bt-field .bw .b1 .ico { transform-origin: 50% 85%; animation: sway 4.5s ease-in-out infinite alternate; }
+@media (hover: hover) { #map.land .tile .grove .ico { transform-origin: 50% 95%; animation: sway 3.8s ease-in-out infinite alternate; }
+  #map.land .tile .grove:nth-child(2n) .ico { animation-duration: 4.6s; animation-delay: -1.3s; } }
+@keyframes sway { from { transform: skewX(-1.6deg); } to { transform: skewX(1.6deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .life { display: none; }
+  .tile.goat .goat-ic, .tile.goat .goat-ic *, #map.land .tile .ico, .tile.ship-here .ship-ic { animation: none !important; }
+}
 .ship-modal { text-align: center; }
 .ship-modal h2 { color: var(--accent); margin: 4px 0 6px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .ship-modal h2 .ico { width: 40px; height: 40px; }
@@ -776,7 +838,10 @@ ul.income-notes { font-size: 12.5px; color: var(--ink-2); margin: 2px 0 10px; }
 #map.land .tile { background-color: transparent; z-index: 1; }
 #map.land .tile.has-b { z-index: 2; }
 #map.land .t-sea { background-image: none; }
-#map.land .tile.has-b.bt-port { background-image: none; }   /* вода гавани — в рисунке, море — на подложке */
+#map.land .tile.has-b.bt-port { background-image: none; }   /* синей полосы нет: под гаванью — бухта острова */
+#map.land .tile .aq { display: none; }
+/* канал поля на острове — бирюзовый, с земляными бровками (как вода бухт), а не синяя полоса */
+#map.land .tile.has-b.bt-field.canal { background-image: linear-gradient(to right, transparent 3%, rgba(176,146,90,.85) 3% 4.2%, #6cc0d4 4.2% 10.8%, rgba(176,146,90,.85) 10.8% 12%, transparent 12%); }   /* своя вода рисунка гавани и приморского чуда — на карте её заменяет бухта (ui/common/land.js) */
 #map.land .tile:not(.t-sea):hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,.6), inset 0 0 0 100px rgba(255,255,255,.12); }
 body.placing #map.land .tile.invalid { box-shadow: inset 0 0 0 100px rgba(20,30,40,.34); }
 body.placing #map.land .tile.valid:hover { background-color: rgba(196,227,154,.55); }

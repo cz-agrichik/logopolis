@@ -48,7 +48,7 @@ core/reading/                  логика читалки (без страни�
   owntext.js     разбор своего текста по словарю сайта и уровень текста (переезд из library/owntext.js)
   cards.js       карточки: из формы, оборота, слова; переводы из книги (translationsFor); вид для показа и экспорта
                  (cardView); перенос карточек под пересобранную книгу (бывший refreshCardsFromBook)
-  store.js       ReaderStore — единственный, кто знает ключи и форматы: колода, «Мои тексты» (+ LIMITS), уровень, поля;
+  store.js       ReaderStore — единственный, кто знает ключи и форматы: колода, «Мои тексты» (+ LIMITS), уровень, поля, озвучка;
                  резервная копия колоды; snapshot / apply / summary для аккаунта (как Learn.snapshot / fromSnapshot);
                  что учится и выучено в игре — по сохранению обучения (одно место вместо копии в reader.js)
   export.js      Anki / Quizlet / Brainscape / CSV: строки файлов без страницы; подписи — из content
@@ -60,7 +60,7 @@ content/ru/library.js          LibText: подписи грамматики (UPO
 platform/account.js            часть library — через ReaderStore.snapshot / apply / summary
 
 library/ui/
-  reader.js      книга на странице, карточка слова (поповер), поля, панель «Мои карточки», уведомления —
+  reader.js      книга на странице, карточка слова (поповер, озвучка), поля, панель «Мои карточки», уведомления —
                  только отрисовка и ввод (бывший library/reader.js)
   shelf.js       полка и «Мои тексты» (бывший library/library.js)
   sync.js        аккаунт на странице читалки (уже есть, переезжает)

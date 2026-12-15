@@ -1,7 +1,7 @@
 'use strict';
 // ============================================================
 //  ReaderStore — хранилище читалки библиотеки (library/). Единственный, кто знает её ключи и форматы в хранилище
-//  браузера: колода карточек слов, «Мои тексты» (и их пределы), мой уровень, поля; снимок для аккаунта
+//  браузера: колода карточек слов, «Мои тексты» (и их пределы), мой уровень, поля, озвучка; снимок для аккаунта
 //  (snapshot / apply / summary — как Learn.snapshot / fromSnapshot); что учится и выучено в игре — по сохранению обучения.
 //  Через него ходят читалка и полка (library/), «Слова из чтения» игры (ui/desktop/school.js) и аккаунт (platform/account.js).
 //
@@ -29,6 +29,8 @@ const ReaderStore = (() => {
   // тур по читалке (library/tour.js) — не в KEYS: в аккаунт не едет. { on: true, done: [шаги], n0 } — идёт
   // (n0 — сколько было карточек на старте); { finished: true } — пройден; { skipped: true } — пропущен. Игра ждёт его в туре по учёбе.
   const TOUR_KEY = 'greek-reader:tour';
+  // произносить слово сразу, как нажали (library/reader.js) — не в KEYS: настройка этого устройства, в аккаунт не едет. 'off' — только по кнопке 🔊
+  const SAY_KEY = 'greek-reader:say';
   const LEVELS = W.LEVELS;
   /** Статус слова в игре: чем дальше, тем больше. */
   const RANK = { new: 1, learning: 2, learned: 3 };
@@ -172,7 +174,7 @@ const ReaderStore = (() => {
       save(cards) { set(KEYS.deck, JSON.stringify({ version: 2, cards })); },
     };
 
-    // ---------- мой уровень, поля ----------
+    // ---------- мой уровень, поля, озвучка ----------
     const level = {
       /** Выбранный в читалке уровень или '' (не выбран — по колодам игры). */
       get() { const v = get(KEYS.level) || ''; return LEVELS.includes(v) ? v : ''; },
@@ -181,6 +183,11 @@ const ReaderStore = (() => {
     const margin = {
       on: () => get(KEYS.margin) !== 'off',
       set(on) { set(KEYS.margin, on ? 'on' : 'off'); },
+    };
+    /** Озвучка сразу при нажатии на слово: по умолчанию включена. */
+    const say = {
+      on: () => get(SAY_KEY) !== 'off',
+      set(on) { set(SAY_KEY, on ? 'on' : 'off'); },
     };
     /** Тур по читалке: состояние (null — не начинали) и запись. Не записалось — не страшно: тур просто начнётся заново. */
     const tour = {
@@ -216,7 +223,7 @@ const ReaderStore = (() => {
     // ---------- аккаунт ----------
     const hashes = new Map();   // id → { key, hash }: не считать отпечаток заново, пока текст не менялся
     return {
-      texts, deck, level, margin, game, tour,
+      texts, deck, level, margin, say, game, tour,
       /** Снимок для аккаунта: { texts: { id: { title, updated, hash } }, deck, level, margin }; null — хранилища нет.
        *  Сами тексты — ownTexts(), по документу на текст; длиннее SYNC_MAX_CHARS — не берём. */
       snapshot() {
@@ -267,7 +274,7 @@ const ReaderStore = (() => {
     return { add, added: Object.keys(add).length };
   }
 
-  return Object.assign(open, { KEYS, GAME_KEY, TOUR_KEY, LEVELS, LIMITS, SYNC_MAX_CHARS, hasGreek, titleOf, hash, summary, isEmpty, bestStatus, deckBackup, deckRestore });
+  return Object.assign(open, { KEYS, GAME_KEY, TOUR_KEY, SAY_KEY, LEVELS, LIMITS, SYNC_MAX_CHARS, hasGreek, titleOf, hash, summary, isEmpty, bestStatus, deckBackup, deckRestore });
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ReaderStore;

@@ -119,6 +119,7 @@ body.up-mode .tile.up-max::before { content: '★'; position: absolute; left: 2p
   #map, #map[style] { position: absolute; top: 0; bottom: 0; left: 0; height: auto; width: auto; max-height: calc(11 * 60px); aspect-ratio: 18 / 11;
     border-radius: 0; box-shadow: none; }
   .tile { font-size: 19px; }
+  .life { font-size: 19px; }   /* слой жизни — в em клетки, как и сами клетки */
   .tile .lvl { font-size: 9px; }
   /* тени у левого и правого края — там ещё есть карта */
   #mapWrap::before, #mapWrap::after { position: absolute; top: 0; bottom: 22px; z-index: 4; width: 22px; pointer-events: none; opacity: 0;
@@ -307,6 +308,7 @@ body.up-mode .tile.up-max::before { content: '★'; position: absolute; left: 2p
   .study-btn .sb-main { font-size: 14px; }
   .rail button span { font-size: 9.5px; }
   .tile { font-size: 16px; }
+  .life { font-size: 16px; }
 }
 
 /* невысокий телефон (iPhone SE, 12 mini с панелями браузера): ресурсы — одной лентой, её можно прокрутить пальцем; карте — высоту */

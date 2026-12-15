@@ -70,6 +70,7 @@ const UI = {
       : r.tribute ? Msg.tributeLine(r) + '.'
       : `⚔️ Набег «народов моря»! Унесли ${Math.round(r.pct * 100)}% всех запасов. Защитят только Циклопические стены.`));
     // корабль эллинского Кипра: пришёл — тост; плашка над картой и сам корабль у гавани открывают окно
+    Bus.on('ship', () => { this.shipCameAt = performance.now(); });   // корабль входит в гавань (анимация в renderMap)
     Bus.on('ship', sh => Game.studyView() ? null : this.toast(`${Cat.ship.icon} В гавань пришёл корабль: ${Game.shipOffers(sh).map(o => `«${esc(Cat.ship.packs[o.pack][0])}»`).join(' или ')}. Ждёт, пока не отправите, — нажмите на него.`));
     $('#buffbar').addEventListener('click', e => { if (e.target.closest('[data-ship]')) this.showShip(); });
     this.renderMap();
@@ -274,18 +275,26 @@ const UI = {
       } else inner = Land.deco(t);   // роща в лесу, бугры на холме
       if (shipAt && shipAt.x === t.x && shipAt.y === t.y) {
         cls.push('ship-here');
-        inner = `<span class="ship-ic">${Art.svg('ship')}</span>`;
+        // только что пришёл — входит в гавань (без повтора при следующих перерисовках: задержка — сколько уже прошло)
+        const since = this.shipCameAt ? (performance.now() - this.shipCameAt) / 1000 : 99;
+        inner = `<span class="ship-ic"${since < 4 ? ` style="animation: shipIn 4s ease-out ${(-since).toFixed(2)}s both, shipBob 2.4s ease-in-out infinite"` : ''}>${Art.svg('ship')}</span>`;
         title = `${Cat.ship.name} у причала — нажмите`;
       }
       if (Game.goat && Game.goat.x === t.x && Game.goat.y === t.y) {
         cls.push('goat');
-        inner = `<span class="goat-ic">${Art.svg(Game.goat.kind === 'maenad' ? 'maenad' : 'goat')}</span>`;
+        // прибегает, скачет (вакханка танцует), за пару секунд до конца срока убегает: задержки — от срока, поэтому перерисовка их не сбивает
+        const G = Game.goat, age = Math.max(0, (G.ttl0 || 14) - G.ttl), left = Math.max(0, G.ttl - 2.5);
+        inner = `<span class="goat-ic k-${G.kind === 'maenad' ? 'maenad' : 'goat'}" style="animation-delay:${(-age).toFixed(2)}s, ${left.toFixed(2)}s"><span class="g-move"><span class="g-turn">${Art.svg(G.kind === 'maenad' ? 'maenad' : 'goat')}</span></span></span>`;
         title = 'Беглая коза! Поймайте её';
       }
       if (this.placing && t.t !== 'sea') cls.push(Game.canPlaceOn(this.placing, t) ? 'valid' : 'invalid');
       html += `<div class="${cls.join(' ')}" data-x="${t.x}" data-y="${t.y}" title="${esc(title)}">${inner}</div>`;
     }
-    map.innerHTML = html;
+    // клетки — заново, слой жизни (ui/common/life.js) — остаётся на месте: его анимации не начинаются сначала
+    const life = map.querySelector(':scope > .life');
+    for (const n of [...map.children]) if (n !== life) n.remove();
+    map.insertAdjacentHTML('afterbegin', html);
+    Life.ensure(map);
     if (typeof Tutorial !== 'undefined') Tutorial.update();   // клетки пересозданы — стрелку обучения на новую
   },
 
@@ -306,6 +315,7 @@ const UI = {
     if (shipAt && shipAt.x === tile.x && shipAt.y === tile.y && !this.placing) return this.showShip();
     if (Game.goat && Game.goat.x === tile.x && Game.goat.y === tile.y) {
       const g = Game.catchGoat(), m = g.kind === 'maenad';
+      Life.caught(tile.x, tile.y, g.kind);
       this.floatText(el, m ? '🍇!' : '🐐!', 'gold');
       this.toast(`${m ? '🍇' : '🐐'} ${esc(m ? Msg.maenadLine(g.roll) : Msg.goatLine(g.roll))} <b>${Msg.resList(g.gains) || 'склады полны'}</b>`);
       this.renderMap(); this.renderTop();
@@ -982,7 +992,9 @@ const UI = {
     if (act === 'plan-keep') return this.pickPlan('keep');
     if (act === 'plan-manual') { Metrika.event('Учёба', 'набор слов', 'колоды вручную'); delete Game.state.planPending; this.planThenStudy = false; this.closeModal(); return School.open('decks'); }
     if (act === 'ship-load' || act === 'ship-buy') {
+      const spot = Game.shipSpot();
       const r = act === 'ship-load' ? Game.shipLoad(+a.dataset.alt || 0) : Game.shipBuy();
+      if (r && r.sailed) Life.sailed(spot);   // трюм полон — корабль уплывает
       if (r) {
         this.toast(`${Cat.ship.icon} ${r.how === 'buy' ? 'Папирус куплен' : 'Корабль загружен'}: <b>${Msg.resList(r.got) || 'склады полны'}</b>${r.sailed ? ' — трюм полон, корабль отчалил' : ''}`);
         this.renderMap(); this.renderAll();
@@ -990,7 +1002,7 @@ const UI = {
       } else { this.closeModal(); this.toast(Game.state.ship ? 'Не хватает ресурсов' : 'Корабль уже ушёл'); }
       return;
     }
-    if (act === 'ship-off') { Game.shipDepart(); this.closeModal(); this.renderMap(); this.renderAll(); return; }
+    if (act === 'ship-off') { const spot = Game.shipSpot(); Game.shipDepart(); Life.sailed(spot); this.closeModal(); this.renderMap(); this.renderAll(); return; }
     const b = this.modalBuilding;
     if (act === 'upgrade' && b) { if (Game.upgrade(b)) { this.renderMap(); this.renderAll(); this.showBuilding(b); } }
     if (act === 'wonder-up') { if (Game.upgradeWonder(a.dataset.type)) { this.closeModal(); this.renderMap(); this.renderAll(); this.toast(`✨ ${esc(Cat.bld[a.dataset.type].name)}!`); } return; }

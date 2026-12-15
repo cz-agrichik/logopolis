@@ -204,10 +204,11 @@ const Art = (() => {
       <path d="M-5 -10 Q0 -12 5 -10" fill="none" stroke="#e8c67a" stroke-width="1"/></g>`;
 
   // вода гавани: волна во всю ширину рисунка и до самого низа, без обводки по краям — на карте сливается с морем
-  // вода гаваней и приморских чудес — бирюзовая отмель с круглыми краями: на карте под ней тот же берег, что у острова (ui/common/land.js)
+  // вода гаваней и приморских чудес — бирюзовая отмель с круглыми краями (class="aq"). На карте её не видно: там под клеткой настоящая бухта
+  //   острова (ui/common/land.js), а своя вода остаётся в окнах, списках и Кипропедии
   const SH = '#5fb4cc', SHD = '#3a8fae';
   const basin = (y, bottom = 61) => `M3 ${y} Q16 ${y - 4} 32 ${y} Q48 ${y + 4} 61 ${y} Q64 ${(y + bottom) / 2} 60 ${bottom} Q32 ${bottom + 3} 4 ${bottom} Q0 ${(y + bottom) / 2} 3 ${y}Z`;
-  const harbor = y => `<path d="${basin(y)}" fill="${SH}"/>
+  const harbor = y => `<path class="aq" d="${basin(y)}" fill="${SH}"/>
       <path d="M3 ${y} Q16 ${y - 4} 32 ${y} Q48 ${y + 4} 61 ${y}" fill="none" stroke="#e8f6f8" stroke-width="1.8" stroke-linecap="round"/>`;
 
   // ---------- здания: облик меняется с эпохой и на 4-м уровне — и заметно ----------
@@ -1036,7 +1037,7 @@ const Art = (() => {
       <path d="M52 38 L57 52" stroke="${C.woodD}" stroke-width="2.6" stroke-linecap="round"/>`;
   const S = {
     // Гавань Нового Пафоса: каменный мол с маяком, стоа под черепицей на берегу, купеческий корабль в гавани
-    sp_neapaphos: `<path d="M3 36 Q18 32 34 38 Q48 42 61 38 Q64 50 60 61 Q32 64 4 61 Q0 48 3 36Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
+    sp_neapaphos: `<path class="aq" d="M3 36 Q18 32 34 38 Q48 42 61 38 Q64 50 60 61 Q32 64 4 61 Q0 48 3 36Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
       <path d="M30 50 q4 -2 8 0 M44 56 q4 -2 8 0 M6 58 q4 -2 8 0" stroke="${C.sky}" stroke-width="1.6" fill="none"/>
       <path d="M2 20 L36 20 L38 34 Q20 30 2 34Z" fill="${CALC}" ${st(1.3)}/>` + tiles(2, 36, 12, 6, 3) + `
       <rect x="3" y="12" width="32" height="3" fill="${STU}" ${st(1)}/>` + doric(7, 15, 14, .7) + doric(15, 15, 14, .7) + doric(23, 15, 14, .7) + doric(31, 15, 14, .7) + `
@@ -1056,7 +1057,7 @@ const Art = (() => {
       <rect x="9" y="42" width="5" height="11" fill="${C.dark}" ${st(1.1)}/><rect x="38" y="42" width="5" height="6" fill="${C.dark}" ${st(1.1)}/>` +
       pithos(53, 50, .42) + pithos(58, 52, .36),
     // Корабельные сараи Китиона: ряд длинных сараев под двускатными крышами, каменные пандусы к воде, триера на пандусе
-    sp_kition: `<path d="M3 46 Q32 42 61 46 Q64 54 60 61 Q32 64 4 61 Q0 54 3 46Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
+    sp_kition: `<path class="aq" d="M3 46 Q32 42 61 46 Q64 54 60 61 Q32 64 4 61 Q0 54 3 46Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
       <path d="M8 56 q4 -2 8 0 M40 58 q4 -2 8 0" stroke="${C.sky}" stroke-width="1.6" fill="none"/>
       ${[4, 24, 44].map(x => `<path d="M${x} 22 L${x + 8} 14 L${x + 16} 22 L${x + 16} 40 L${x} 40Z" fill="${CALC}" ${st(1.4)}/>
         <path d="M${x + 3} 40 L${x + 3} 26 L${x + 13} 26 L${x + 13} 40" fill="${C.dark}" opacity=".7"/>
@@ -1153,7 +1154,7 @@ const Art = (() => {
       <circle cx="16" cy="38" r="3" fill="${C.wheat}" ${st(1.2)}/><circle cx="48" cy="38" r="3" fill="${C.wheat}" ${st(1.2)}/>` +
       flame(10, 52, .5) + flame(54, 52, .5),
     sp_halasultan: `
-      <path d="M3 34 Q32 26 61 34 Q64 46 60 57 Q32 61 4 57 Q0 46 3 34Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
+      <path class="aq" d="M3 34 Q32 26 61 34 Q64 46 60 57 Q32 61 4 57 Q0 46 3 34Z" fill="${SH}" stroke="${SHD}" stroke-width="1.2"/>
       <path d="M2 34 L2 26 Q16 22 26 26 L22 34Z" fill="${C.mud}" ${st(1.4)}/>
       <ellipse cx="44" cy="22" rx="16" ry="5" fill="#e9e3d6" ${st(1.3)}/>
       <path d="M10 48 Q24 58 40 48Z" fill="${C.woodD}" ${st()}/>

@@ -157,6 +157,11 @@ test('хранилище читалки: мой уровень, поля, что
   assert.strictEqual(R.margin.on(), true);
   R.margin.set(false); assert.strictEqual(st.mem['greek-reader:margin-notes'], 'off'); assert.strictEqual(R.margin.on(), false);
   R.margin.set(true); assert.strictEqual(st.mem['greek-reader:margin-notes'], 'on');
+  // озвучка сразу: по умолчанию включена; настройка этого устройства — в снимок для аккаунта не идёт
+  assert.strictEqual(R.say.on(), true);
+  R.say.set(false); assert.strictEqual(st.mem['greek-reader:say'], 'off'); assert.strictEqual(R.say.on(), false);
+  assert.ok(!('say' in R.snapshot()) && !Object.values(ReaderStore.KEYS).includes(ReaderStore.SAY_KEY));
+  R.say.set(true); assert.strictEqual(R.say.on(), true);
   assert.deepStrictEqual(require('../core/reading/words.js').levelTop('A2–B1'), 2);
   // обучение игры: прогресс у слова (v2), «новое» — из колод игры, не из «Слов из чтения»; уровень — по включённым встроенным
   const key = w => w.toLowerCase();
