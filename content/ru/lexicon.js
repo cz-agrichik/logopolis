@@ -6,6 +6,8 @@
 
 const Lex = {
   storageIcon: '🧺',
+  // поддержка — канал в Telegram: вопросы, ошибки, идеи (тот же адрес — в privacy.html и на страницах библиотеки)
+  support: { url: 'https://t.me/grecheskiycomsupport', name: 'поддержка в Telegram' },
 
   res: {
     food: { name: 'Зерно', icon: '🌾' },

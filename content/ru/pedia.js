@@ -413,7 +413,9 @@ const PEDIA_ARTICLES = [
     <p class="tip">Без карточек город тоже растёт, но недалеко: ${pl('b:shrine1', Cat.bld.shrine1.name)} (${BUILDINGS.shrine1.logos} λ) и сам переход
     в новую эпоху (${E0.logos} λ) без Логоса не взять, а Логос дают только карточки.
     Учить удобнее понемногу и регулярно — так слова лучше запоминаются: повторение возвращает слово как раз тогда, когда его пора вспомнить.
-    Полный λ дают новые слова и те, что пора повторить; досрочное повторение (когда всё уже повторено) — ${Math.round(EARLY_FACTOR * 100)}%.</p>`;
+    Полный λ дают новые слова и те, что пора повторить; досрочное повторение (когда всё уже повторено) — ${Math.round(EARLY_FACTOR * 100)}%.</p>
+    <h4>Вопросы и ошибки</h4>
+    <p>Что-то непонятно, сломалось, нашли ошибку в слове или есть идея — пишите: ${supportLink('канал поддержки в Telegram', 'Как играть')}.</p>`;
   } },
 
   { id: 'top', icon: '🧭', title: 'Верхняя панель', html: () => `
@@ -888,7 +890,9 @@ const PEDIA_ARTICLES = [
       <li>Выйти можно там же. Выход ничего не стирает: город и слова остаются в этом браузере.</li>
       <li>Учёбу можно сохранить и вручную: «📚 Обучение» → копия обучения (файл), и восстановить её в другом браузере.</li>
     </ul>
-    <p>Что именно хранится, у кого и как удалить — <a href="privacy.html" target="_blank" rel="noopener">политика конфиденциальности</a>.</p>` },
+    <p>Что именно хранится, у кого и как удалить — <a href="privacy.html" target="_blank" rel="noopener">политика конфиденциальности</a>.
+    Не получается войти или пропал прогресс — напишите в ${supportLink(Lex.support.name, 'Вход и прогресс (статья)')} и назовите
+    номер браузера из окна «Вход и прогресс» (кнопка 👤).</p>` },
   { id: 'offline', icon: '🌙', title: 'Пока вас нет', html: () => `
     <p class="story">Старейшина ушёл в горы на пару дней — деревня не остановилась, но без присмотра работала вполсилы.</p>
     <p>Когда вы закрываете игру или переключаетесь на другую вкладку, поселение продолжает работать:</p>
@@ -1076,7 +1080,9 @@ const PediaBook = {
     const g = this.GAME_GROUPS.find(x => x.ids.includes(a.id));
     return g ? g.title : 'Основы';
   },
-  /** Оглавление: части (игра / учёба), группы статей, ссылка внизу. Иконки — готовые куски HTML. */
+  /** Подпись ссылки на поддержку внизу оглавления. */
+  SUPPORT: '💬 Вопросы, ошибки, идеи — поддержка в Telegram ↗',
+  /** Оглавление: части (игра / учёба), группы статей, ссылка «Обучение» и поддержка внизу. Иконки — готовые куски HTML. */
   navData(current) {
     const art = a => ({ id: 'a:' + a.id, icon: a.icon.startsWith('art:') ? Art.svg(a.icon.slice(4)) : a.icon, title: a.title });
     const part = this.partOf(current);
@@ -1084,7 +1090,7 @@ const PediaBook = {
     if (part === 'study') {
       const order = ['study', 'studyview', 'settings', 'cards', 'rewards', 'school', 'import', 'library'];
       const items = order.map(id => PEDIA_ARTICLES.find(a => a.id === id)).filter(Boolean).map(art);
-      return { part, parts, groups: [{ title: 'Учёба', items }], foot: '📚 Открыть «Обучение»' };
+      return { part, parts, groups: [{ title: 'Учёба', items }], foot: '📚 Открыть «Обучение»', support: this.SUPPORT };
     }
     const byId = id => PEDIA_ARTICLES.find(a => a.id === id);
     const groups = [
@@ -1097,7 +1103,7 @@ const PediaBook = {
         items: Cat.techs.filter(t => t.epoch === e).map(t => ({ id: 't:' + t.id, icon: Looks.techIcon(t), title: t.name })) })).filter(g => g.items.length),
       { title: 'Эпохи', items: Cat.epochs.map((E, i) => ({ id: 'e:' + i, icon: ['🪨', '🔔', '🏛️', '🏺', '🦅'][i] || '⏳', title: E.name })) },
     ];
-    return { part, parts, groups, foot: null };
+    return { part, parts, groups, foot: null, support: this.SUPPORT };
   },
 
   partOf(id) {

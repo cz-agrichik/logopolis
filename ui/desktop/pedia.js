@@ -40,7 +40,8 @@ const Pedia = {
     const item = it => `<a href="#" class="pn-item ${it.id === this.current ? 'active' : ''}" data-pedia="${it.id}"><span>${it.icon}</span>${esc(it.title)}</a>`;
     const switcher = `<div class="pn-parts">${d.parts.map(pt => `<button class="pn-part ${d.part === pt.id ? 'active' : ''}" data-part="${pt.id}">${pt.title}</button>`).join('\n      ')}</div>`;
     return switcher + d.groups.map(g => `<div class="pn-group"><div class="pn-title">${g.title}</div>${g.items.map(item).join('')}</div>`).join('') +
-      (d.foot ? `\n        <div class="pn-foot"><button class="link" data-school-open>${d.foot}</button></div>` : '');
+      (d.foot ? `\n        <div class="pn-foot"><button class="link" data-school-open>${d.foot}</button></div>` : '') +
+      (d.support ? `\n        <div class="pn-foot pn-support">${supportLink(esc(d.support), 'Кипропедия')}</div>` : '');
   },
 
   render() {

@@ -8,6 +8,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n).toString();
 const fmtRate = n => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(1);
 const num = (n, d = 2) => (+n.toFixed(d)).toString();
+/** Ссылка на поддержку (Lex.support) в новой вкладке; place — откуда нажали (событие Метрики, ui/desktop/main.js). */
+const supportLink = (text, place) => `<a href="${Lex.support.url}" target="_blank" rel="noopener" data-support="${esc(place)}">${text}</a>`;
 
 /** Привести содержимое el к разметке html, не пересоздавая совпадающие узлы: меняются только текст и атрибуты.
  *  Для того, что перерисовывается каждую секунду (таймеры, запасы): узел под мышью остаётся тем же — подсказка (title)

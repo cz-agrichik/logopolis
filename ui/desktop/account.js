@@ -136,6 +136,7 @@ const AccountUI = {
       : `${who}<p><b>Сейчас вы играете без входа</b> — прогресс хранится только в этом браузере.</p>${this.whyHtml()}${this.buttonsHtml('panel')}
         <div class="em-actions"><button class="btn ghost small" data-action="close">Пока без входа</button></div>`}
       ${this.viewHtml()}
+      <div class="acc-help dim">Не получается войти или пропал прогресс — ${supportLink(esc(Lex.support.name), 'Вход и прогресс')}: назовите номер ниже.</div>
       <div class="acc-id dim">Номер этого браузера в игре: ${esc(s.id)}</div></div>`, { small: true });
   },
 

@@ -1215,3 +1215,9 @@ body.own-mode .page, body.own-mode .margin-toggle, body.own-mode .deck-button, b
 @media (prefers-reduced-motion: reduce) { .rtour-ring, .rtour-arrow svg { animation: none; } }
 /* 🔊 на телефоне — под палец */
 @media (max-width: 600px) { .popover__say { width: 40px; height: 40px; } .popover__say svg { width: 22px; height: 22px; } }
+
+/* подвал полки и читалки: ссылка на поддержку */
+.site-foot { max-width: 860px; margin: 0 auto; padding: 0 16px 40px; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
+.site-foot a { color: var(--accent); }
+.library + .site-foot { margin-top: -32px; }
+body.own-mode .site-foot { display: none; }

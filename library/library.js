@@ -183,6 +183,8 @@
 
   // Яндекс Метрика (platform/metrika.js); нет её — заглушка
   const metrika = (typeof Metrika !== "undefined" && Metrika) || { goal() {}, event() {} };
+  // нажали ссылку на поддержку (подвал полки и читалки, data-support — откуда)
+  document.addEventListener("click", event => { const a = event.target.closest("a[data-support]"); if (a) metrika.event("Библиотека", "поддержка", a.dataset.support); });
   const fromTour = new URLSearchParams(location.search).has("tour");   // открыли из тура по учёбе (tour.js потом уберёт ?tour из адреса)
 
   // ───────────── read.html: книга ─────────────

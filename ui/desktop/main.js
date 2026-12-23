@@ -30,6 +30,8 @@
   AccountUI.init();
   Dash.init();   // «Только учёба» (Game.state.view): дэшборд учёбы вместо города — город при этом работает как обычно
   UI.trackUser();   // Метрика: режим, вход, что учим, эпоха (platform/metrika.js)
+  // Метрика: нажали ссылку на поддержку (supportLink) — откуда
+  document.addEventListener('click', e => { const a = e.target.closest('a[data-support]'); if (a) Metrika.event('Справка и настройки', 'поддержка', a.dataset.support); });
 
   // Первый экран. Совсем новый игрок: в чём игра и обучение (Tutorial.showWelcome) → «Где хранить прогресс?» (вход, AccountUI) →
   // «Что будем учить?» → игра с обучением или без.

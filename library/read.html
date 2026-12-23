@@ -8,26 +8,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Caveat:wght@500;600&display=swap">
-  <link rel="stylesheet" href="reader.css?v=26">
+  <link rel="stylesheet" href="reader.css?v=27">
   <!-- Читалка библиотеки: ?book=<id> — книга из каталога, ?own — свой текст по словарю сайта -->
   <script src="catalog.js"></script>
   <script>if (location.protocol === "file:") document.write('<script src="local/catalog.js" onerror="void 0"><\/script>');   // личная полка — только с диска</script>
   <!-- вошли в игре — свои тексты и карточки слов идут и в аккаунт (library/sync.js) -->
-  <script src="../platform/metrika.js?v=26" defer></script>
-  <script src="../content/ru/library.js?v=26" defer></script>
-  <script src="../core/reading/words.js?v=26" defer></script>
-  <script src="../core/reading/store.js?v=26" defer></script>
-  <script src="../core/reading/book.js?v=26" defer></script>
-  <script src="../core/reading/cards.js?v=26" defer></script>
-  <script src="../core/reading/export.js?v=26" defer></script>
-  <script src="../core/reading/owntext.js?v=26" defer></script>
-  <script src="../platform/account-config.js?v=26" defer></script>
-  <script src="../platform/account.js?v=26" defer></script>
-  <script src="sync.js?v=26" defer></script>
-  <script src="reader.js?v=26" defer></script>
-  <script src="library.js?v=26" defer></script>
+  <script src="../platform/metrika.js?v=27" defer></script>
+  <script src="../content/ru/library.js?v=27" defer></script>
+  <script src="../core/reading/words.js?v=27" defer></script>
+  <script src="../core/reading/store.js?v=27" defer></script>
+  <script src="../core/reading/book.js?v=27" defer></script>
+  <script src="../core/reading/cards.js?v=27" defer></script>
+  <script src="../core/reading/export.js?v=27" defer></script>
+  <script src="../core/reading/owntext.js?v=27" defer></script>
+  <script src="../platform/account-config.js?v=27" defer></script>
+  <script src="../platform/account.js?v=27" defer></script>
+  <script src="sync.js?v=27" defer></script>
+  <script src="reader.js?v=27" defer></script>
+  <script src="library.js?v=27" defer></script>
   <!-- тур по читалке: его открывает тур по учёбе в игре (read.html?book=…&tour) -->
-  <script src="tour.js?v=26" defer></script>
+  <script src="tour.js?v=27" defer></script>
   <!-- Yandex.Metrika counter (как в игре, index.html): только опубликованный сайт (https). Свои тексты в Вебвизор не попадают:
        поля ввода — ym-disable-keys, «Мои тексты» и свой текст в читалке — ym-hide-content (library.js). События — platform/metrika.js. -->
   <script type="text/javascript">
@@ -96,6 +96,9 @@
     <main id="book" class="book" lang="el" aria-label="Текст книги"></main>
     <aside class="margin" id="margin" aria-label="Заметки на полях"></aside>
   </div>
+  <!-- поддержка — канал в Telegram (тот же адрес — Lex.support в игре и privacy.html) -->
+  <footer class="site-foot">Нашли ошибку в переводе или разборе слова? Напишите, какая книга и какое слово:
+    <a href="https://t.me/grecheskiycomsupport" target="_blank" rel="noopener" data-support="Читалка">поддержка в Telegram ↗</a></footer>
 
   <div class="scrim" id="scrim" hidden></div>
   <aside class="deck" id="deck" role="dialog" aria-modal="true" aria-labelledby="deck-title" hidden>
